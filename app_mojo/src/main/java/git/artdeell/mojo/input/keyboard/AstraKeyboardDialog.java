@@ -1,0 +1,385 @@
+package git.artdeell.mojo.input.keyboard;
+
+import static git.artdeell.mojo.game.platform.Platform.PLATFORM;
+
+import android.app.Dialog;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.DisplayMetrics;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import git.artdeell.mojo.CallbackBridge;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * ASTRA: on-screen keyboard that sends keys to the game.
+ * Two pages (Keyboard / Navigation). In HOLD mode a tap holds a key and the next tap releases it,
+ * in TAP mode a tap sends a quick press and release.
+ * Key codes are GLFW key codes, the same kind the control buttons send.
+ */
+public class AstraKeyboardDialog extends Dialog {
+    // Astra theme colors
+    private static final int BG = 0xF2060B1F;
+    private static final int BG_STROKE = 0xFF1E3A8A;
+    private static final int KEY_FILL = 0xFF0B1636;
+    private static final int SPECIAL_FILL = 0xFF12285A;
+    private static final int KEY_STROKE = 0xFF1E3A8A;
+    private static final int ACTIVE_FILL = 0xFF2F5BFF;
+    private static final int ACTIVE_STROKE = 0xFF8FB3FF;
+    private static final int TEXT = 0xFFCFE0FF;
+    private static final int TEXT_DIM = 0xFF7F95C9;
+
+    private static final int GAP = Integer.MIN_VALUE;
+    private static final int KEY_HEIGHT_DP = 34;
+
+    private static class Key {
+        final String label;
+        final int code;
+        final float weight;
+        final boolean special;
+
+        Key(String label, int code, float weight, boolean special) {
+            this.label = label;
+            this.code = code;
+            this.weight = weight;
+            this.special = special;
+        }
+    }
+
+    private static Key k(String label, int code) { return new Key(label, code, 1f, false); }
+    private static Key k(String label, int code, float weight) { return new Key(label, code, weight, false); }
+    private static Key sp(String label, int code, float weight) { return new Key(label, code, weight, true); }
+    private static Key gap(float weight) { return new Key("", GAP, weight, false); }
+
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private final Set<Integer> mHeld = new HashSet<>();
+    private final Map<Integer, Button> mButtons = new HashMap<>();
+    private final Map<Integer, Key> mKeys = new HashMap<>();
+    private boolean mHoldMode = true;
+
+    private TextView mSubtitle, mModeButton, mTabKeyboard, mTabNavigation;
+    private View mKeyboardPage, mNavigationPage;
+
+    public AstraKeyboardDialog(Context context) {
+        super(context);
+        setCanceledOnTouchOutside(false);
+        // Never leave a key stuck down when the dialog closes
+        setOnDismissListener(d -> releaseAll());
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout root = new LinearLayout(getContext());
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(10), dp(8), dp(10), dp(8));
+        GradientDrawable rootBg = new GradientDrawable();
+        rootBg.setColor(BG);
+        rootBg.setCornerRadius(dp(14));
+        rootBg.setStroke(dp(1), BG_STROKE);
+        root.setBackground(rootBg);
+
+        root.addView(buildHeader(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        mKeyboardPage = buildKeyboardPage();
+        mNavigationPage = buildNavigationPage();
+        root.addView(mKeyboardPage, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(mNavigationPage, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        setContentView(root);
+        selectPage(true);
+
+        Window window = getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            DisplayMetrics dm = getContext().getResources().getDisplayMetrics();
+            int width = (int) Math.min(dm.widthPixels * 0.94f, dp(820));
+            window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+            window.setDimAmount(0.35f);
+        }
+    }
+
+    /* UI building */
+
+    private View buildHeader() {
+        LinearLayout header = new LinearLayout(getContext());
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout titleBlock = new LinearLayout(getContext());
+        titleBlock.setOrientation(LinearLayout.VERTICAL);
+
+        TextView title = new TextView(getContext());
+        title.setText("ASTRA // SEND KEYS");
+        title.setTextColor(TEXT);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        title.setLetterSpacing(0.12f);
+        titleBlock.addView(title);
+
+        mSubtitle = new TextView(getContext());
+        mSubtitle.setTextColor(TEXT_DIM);
+        mSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        titleBlock.addView(mSubtitle);
+
+        header.addView(titleBlock, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        mTabKeyboard = pill("Keyboard");
+        mTabKeyboard.setOnClickListener(v -> selectPage(true));
+        header.addView(mTabKeyboard, pillParams());
+
+        mTabNavigation = pill("Navigation");
+        mTabNavigation.setOnClickListener(v -> selectPage(false));
+        header.addView(mTabNavigation, pillParams());
+
+        mModeButton = pill("");
+        mModeButton.setOnClickListener(v -> {
+            mHoldMode = !mHoldMode;
+            updateModeTexts();
+        });
+        header.addView(mModeButton, pillParams());
+        updateModeTexts();
+
+        TextView release = pill("Release");
+        release.setOnClickListener(v -> releaseAll());
+        header.addView(release, pillParams());
+
+        TextView close = pill("X");
+        close.setOnClickListener(v -> dismiss());
+        header.addView(close, pillParams());
+
+        return header;
+    }
+
+    private View buildKeyboardPage() {
+        LinearLayout page = column();
+
+        page.addView(row(
+                sp("Esc", 256, 1.5f), gap(0.5f),
+                k("F1", 290), k("F2", 291), k("F3", 292), k("F4", 293), gap(0.3f),
+                k("F5", 294), k("F6", 295), k("F7", 296), k("F8", 297), gap(0.3f),
+                k("F9", 298), k("F10", 299), k("F11", 300), k("F12", 301)));
+
+        page.addView(row(
+                k("`", '`'), k("1", '1'), k("2", '2'), k("3", '3'), k("4", '4'), k("5", '5'),
+                k("6", '6'), k("7", '7'), k("8", '8'), k("9", '9'), k("0", '0'),
+                k("-", '-'), k("=", '='), sp("Backspace", 259, 2f)));
+
+        page.addView(row(
+                sp("Tab", 258, 1.5f),
+                k("Q", 'Q'), k("W", 'W'), k("E", 'E'), k("R", 'R'), k("T", 'T'),
+                k("Y", 'Y'), k("U", 'U'), k("I", 'I'), k("O", 'O'), k("P", 'P'),
+                k("[", '['), k("]", ']'), k("\\", '\\', 1.5f)));
+
+        page.addView(row(
+                sp("Caps", 280, 1.8f),
+                k("A", 'A'), k("S", 'S'), k("D", 'D'), k("F", 'F'), k("G", 'G'),
+                k("H", 'H'), k("J", 'J'), k("K", 'K'), k("L", 'L'),
+                k(";", ';'), k("'", '\''), sp("Enter", 257, 2.2f)));
+
+        page.addView(row(
+                sp("Shift", 340, 2.3f),
+                k("Z", 'Z'), k("X", 'X'), k("C", 'C'), k("V", 'V'), k("B", 'B'),
+                k("N", 'N'), k("M", 'M'),
+                k(",", ','), k(".", '.'), k("/", '/'), sp("Shift", 344, 2.7f)));
+
+        page.addView(row(
+                sp("Ctrl", 341, 1.5f), gap(1f), sp("Alt", 342, 1.3f),
+                k("Space", ' ', 6f),
+                sp("Alt", 346, 1.3f), gap(1f), sp("Ctrl", 345, 1.5f)));
+
+        return page;
+    }
+
+    private View buildNavigationPage() {
+        LinearLayout page = new LinearLayout(getContext());
+        page.setOrientation(LinearLayout.HORIZONTAL);
+
+        // Left side: editing cluster and arrows
+        LinearLayout left = column();
+        left.addView(row(k("PrtSc", 283), k("Scroll", 281), k("Pause", 284)));
+        left.addView(row(k("Ins", 260), k("Home", 268), k("PgUp", 266)));
+        left.addView(row(k("Del", 261), k("End", 269), k("PgDn", 267)));
+        left.addView(row(gap(3f)));
+        left.addView(row(gap(1f), k("\u2191", 265), gap(1f)));
+        left.addView(row(k("\u2190", 263), k("\u2193", 264), k("\u2192", 262)));
+
+        // Right side: numpad
+        LinearLayout right = column();
+        right.addView(row(k("NumLk", 282), k("/", 331), k("*", 332), k("-", 333)));
+        right.addView(row(k("7", 327), k("8", 328), k("9", 329), k("+", 334)));
+        right.addView(row(k("4", 324), k("5", 325), k("6", 326), gap(1f)));
+        right.addView(row(k("1", 321), k("2", 322), k("3", 323), sp("Enter", 335, 1f)));
+        right.addView(row(k("0", 320, 2f), k(".", 330), gap(1f)));
+
+        page.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        page.addView(new View(getContext()), new LinearLayout.LayoutParams(dp(24), 1));
+        page.addView(right, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f));
+
+        return page;
+    }
+
+    private LinearLayout column() {
+        LinearLayout column = new LinearLayout(getContext());
+        column.setOrientation(LinearLayout.VERTICAL);
+        return column;
+    }
+
+    private LinearLayout row(Key... keys) {
+        LinearLayout row = new LinearLayout(getContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(KEY_HEIGHT_DP)));
+        for (Key key : keys) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, key.weight);
+            if (key.code == GAP) {
+                row.addView(new View(getContext()), lp);
+            } else {
+                lp.setMargins(dp(2), dp(2), dp(2), dp(2));
+                row.addView(keyView(key), lp);
+            }
+        }
+        return row;
+    }
+
+    private Button keyView(Key key) {
+        Button button = new Button(getContext());
+        button.setText(key.label);
+        button.setAllCaps(false);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        button.setTextColor(TEXT);
+        button.setPadding(0, 0, 0, 0);
+        button.setMinHeight(0);
+        button.setMinimumHeight(0);
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setStateListAnimator(null);
+        styleKey(button, key, false);
+        button.setOnClickListener(v -> onKeyClicked(key, button));
+        mButtons.put(key.code, button);
+        mKeys.put(key.code, key);
+        return button;
+    }
+
+    private void styleKey(Button button, Key key, boolean active) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setCornerRadius(dp(7));
+        drawable.setColor(active ? ACTIVE_FILL : (key.special ? SPECIAL_FILL : KEY_FILL));
+        drawable.setStroke(dp(1), active ? ACTIVE_STROKE : KEY_STROKE);
+        button.setBackground(drawable);
+        button.setTextColor(active ? Color.WHITE : TEXT);
+    }
+
+    private TextView pill(String text) {
+        TextView view = new TextView(getContext());
+        view.setText(text);
+        view.setGravity(Gravity.CENTER);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        view.setPadding(dp(12), dp(6), dp(12), dp(6));
+        stylePill(view, false);
+        return view;
+    }
+
+    private LinearLayout.LayoutParams pillParams() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(dp(4), 0, 0, 0);
+        return lp;
+    }
+
+    private void stylePill(TextView view, boolean selected) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setCornerRadius(dp(16));
+        drawable.setColor(selected ? ACTIVE_FILL : KEY_FILL);
+        drawable.setStroke(dp(1), selected ? ACTIVE_STROKE : KEY_STROKE);
+        view.setBackground(drawable);
+        view.setTextColor(selected ? Color.WHITE : TEXT);
+    }
+
+    private void selectPage(boolean keyboard) {
+        mKeyboardPage.setVisibility(keyboard ? View.VISIBLE : View.GONE);
+        mNavigationPage.setVisibility(keyboard ? View.GONE : View.VISIBLE);
+        stylePill(mTabKeyboard, keyboard);
+        stylePill(mTabNavigation, !keyboard);
+    }
+
+    private void updateModeTexts() {
+        mModeButton.setText(mHoldMode ? "Mode: HOLD" : "Mode: TAP");
+        mSubtitle.setText(mHoldMode
+                ? "Tap to hold a key and tap again to release it."
+                : "Tap sends a quick key press.");
+    }
+
+    /* Key handling */
+
+    private void onKeyClicked(Key key, Button button) {
+        boolean held = mHeld.contains(key.code);
+        if (held) {
+            releaseKey(key.code);
+        } else if (mHoldMode) {
+            pressKey(key.code);
+        } else {
+            // Quick press and release
+            sendKey(key.code, true);
+            styleKey(button, key, true);
+            mHandler.postDelayed(() -> {
+                sendKey(key.code, false);
+                styleKey(button, key, false);
+            }, 60);
+        }
+    }
+
+    private void pressKey(int code) {
+        sendKey(code, true);
+        mHeld.add(code);
+        Button button = mButtons.get(code);
+        Key key = mKeys.get(code);
+        if (button != null && key != null) styleKey(button, key, true);
+    }
+
+    private void releaseKey(int code) {
+        sendKey(code, false);
+        mHeld.remove(code);
+        Button button = mButtons.get(code);
+        Key key = mKeys.get(code);
+        if (button != null && key != null) styleKey(button, key, false);
+    }
+
+    private void releaseAll() {
+        List<Integer> held = new ArrayList<>(mHeld);
+        for (int code : held) releaseKey(code);
+    }
+
+    /** Same call pattern the control buttons use to send a key to the game */
+    private void sendKey(int keycode, boolean isDown) {
+        CallbackBridge.setModifiers(keycode, isDown);
+        int modifiers = CallbackBridge.getCurrentMods();
+        PLATFORM.sendKeyEvent(keycode, isDown ? 1 : 0, modifiers);
+    }
+
+    private int dp(float value) {
+        return (int) (value * getContext().getResources().getDisplayMetrics().density + 0.5f);
+    }
+}
