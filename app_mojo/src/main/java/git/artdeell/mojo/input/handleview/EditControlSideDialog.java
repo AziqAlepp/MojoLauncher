@@ -7,6 +7,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.util.Log;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
@@ -66,6 +67,13 @@ public class EditControlSideDialog extends SideDialogView {
     private SwitchCompat mToggleSwitch, mPassthroughSwitch, mSwipeableSwitch, mForwardLockSwitch, mAbsoluteTrackingSwitch;
     private Spinner mOrientationSpinner;
     private final TextView[] mKeycodeTextviews = new TextView[4];
+
+    // ASTRA: second key set used while the menu cursor is active (multi-function button)
+    private final Spinner[] mMenuKeycodeSpinners = new Spinner[4];
+    private final TextView[] mMenuKeycodeTextviews = new TextView[4];
+    private SwitchCompat mMenuMappingSwitch;
+    private TextView mMenuMappingTitleTextView, mMenuMappingPlus1, mMenuMappingPlus3;
+
     private SeekBar mStrokeWidthSeekbar, mCornerRadiusSeekbar, mAlphaSeekbar;
     private TextView mStrokePercentTextView, mCornerRadiusPercentTextView, mAlphaPercentTextView;
     private TextView mSelectBackgroundBitmap, mSelectBackgroundColor, mSelectStrokeColor;
@@ -192,6 +200,12 @@ public class EditControlSideDialog extends SideDialogView {
             }
         }
 
+        // ASTRA: multi-function button (second mapping used while the menu cursor is active)
+        mMenuMappingSwitch.setVisibility(VISIBLE);
+        mMenuMappingSwitch.setChecked(data.useMenuKeycodes);
+        if (data.menuKeycodes != null) loadMenuKeycodeSelections(data);
+        updateMenuMappingVisibility(data.useMenuKeycodes);
+
         setHasBitmap(Tools.isValidString(data.bitmapTag));
 
         Context viewContext = mCurrentlyEditedButton.getControlView().getContext();
@@ -216,6 +230,7 @@ public class EditControlSideDialog extends SideDialogView {
             mKeycodeSpinners[i].setVisibility(GONE);
             mKeycodeTextviews[i].setVisibility(GONE);
         }
+        hideMenuMapping();
 
         mOrientationTextView.setVisibility(VISIBLE);
         mOrientationSpinner.setVisibility(VISIBLE);
@@ -236,6 +251,7 @@ public class EditControlSideDialog extends SideDialogView {
             mKeycodeSpinners[i].setVisibility(GONE);
             mKeycodeTextviews[i].setVisibility(GONE);
         }
+        hideMenuMapping();
 
         mNameTextView.setVisibility(GONE);
         mNameEditText.setVisibility(GONE);
@@ -277,6 +293,44 @@ public class EditControlSideDialog extends SideDialogView {
         mDisplayInGameCheckbox.setVisibility(GONE);
     }
 
+    /* ASTRA: multi-function button helpers */
+
+    /** Select the spinner entry matching a keycode (special buttons are negative values) */
+    private void selectKeycode(Spinner spinner, int keycode) {
+        if (keycode < 0) {
+            spinner.setSelection(keycode + mSpecialArray.size());
+        } else {
+            spinner.setSelection(KeycodeUtils.getIndexByValue(keycode) + mSpecialArray.size());
+        }
+    }
+
+    /** Show the stored menu keycodes in the 4 menu spinners */
+    private void loadMenuKeycodeSelections(ControlData data) {
+        if (data.menuKeycodes == null) return;
+        for (int i = 0; i < mMenuKeycodeSpinners.length; i++) {
+            int keycode = i < data.menuKeycodes.length ? data.menuKeycodes[i] : KeyEvent.KEYCODE_UNKNOWN;
+            selectKeycode(mMenuKeycodeSpinners[i], keycode);
+        }
+    }
+
+    /** Show or hide the second mapping rows depending on the switch */
+    private void updateMenuMappingVisibility(boolean on) {
+        int visibility = on ? VISIBLE : GONE;
+        mMenuMappingTitleTextView.setVisibility(visibility);
+        mMenuMappingPlus1.setVisibility(visibility);
+        mMenuMappingPlus3.setVisibility(visibility);
+        for (int i = 0; i < mMenuKeycodeTextviews.length; i++) {
+            mMenuKeycodeTextviews[i].setVisibility(visibility);
+            mMenuKeycodeSpinners[i].setVisibility(on ? View.INVISIBLE : GONE);
+        }
+    }
+
+    /** Hide the whole multi-function section (drawers and joysticks don't send keys) */
+    private void hideMenuMapping() {
+        mMenuMappingSwitch.setVisibility(GONE);
+        updateMenuMappingVisibility(false);
+    }
+
     private void loadAdapter() {
         //Initialize adapter for keycodes
         mAdapter = new ArrayAdapter<>(mDialogContent.getContext(), R.layout.item_centered_textview);
@@ -287,6 +341,9 @@ public class EditControlSideDialog extends SideDialogView {
         mAdapter.setDropDownViewResource(android.R.layout.simple_list_item_single_choice);
 
         for (Spinner spinner : mKeycodeSpinners) {
+            spinner.setAdapter(mAdapter);
+        }
+        for (Spinner spinner : mMenuKeycodeSpinners) {
             spinner.setAdapter(mAdapter);
         }
 
@@ -303,6 +360,9 @@ public class EditControlSideDialog extends SideDialogView {
             ((ViewGroup)mDialogContent).getChildAt(i).setVisibility(VISIBLE);
         }
         for(Spinner s : mKeycodeSpinners) {
+            s.setVisibility(View.INVISIBLE);
+        }
+        for(Spinner s : mMenuKeycodeSpinners) {
             s.setVisibility(View.INVISIBLE);
         }
         mColorSelectWarningTextView.setVisibility(GONE);
@@ -342,6 +402,21 @@ public class EditControlSideDialog extends SideDialogView {
         mKeycodeTextviews[1] = mDialogContent.findViewById(R.id.mapping_2_textview);
         mKeycodeTextviews[2] = mDialogContent.findViewById(R.id.mapping_3_textview);
         mKeycodeTextviews[3] = mDialogContent.findViewById(R.id.mapping_4_textview);
+
+        // ASTRA: multi-function button views
+        mMenuMappingSwitch = mDialogContent.findViewById(R.id.checkboxMenuMapping);
+        mMenuMappingTitleTextView = mDialogContent.findViewById(R.id.editMenuMapping_textView);
+        mMenuMappingPlus1 = mDialogContent.findViewById(R.id.editMenuMapping_plus_1);
+        mMenuMappingPlus3 = mDialogContent.findViewById(R.id.editMenuMapping_plus_3);
+        mMenuKeycodeSpinners[0] = mDialogContent.findViewById(R.id.menuMapping_spinner_1);
+        mMenuKeycodeSpinners[1] = mDialogContent.findViewById(R.id.menuMapping_spinner_2);
+        mMenuKeycodeSpinners[2] = mDialogContent.findViewById(R.id.menuMapping_spinner_3);
+        mMenuKeycodeSpinners[3] = mDialogContent.findViewById(R.id.menuMapping_spinner_4);
+        mMenuKeycodeTextviews[0] = mDialogContent.findViewById(R.id.menu_mapping_1_textview);
+        mMenuKeycodeTextviews[1] = mDialogContent.findViewById(R.id.menu_mapping_2_textview);
+        mMenuKeycodeTextviews[2] = mDialogContent.findViewById(R.id.menu_mapping_3_textview);
+        mMenuKeycodeTextviews[3] = mDialogContent.findViewById(R.id.menu_mapping_4_textview);
+
         mOrientationSpinner = mDialogContent.findViewById(R.id.editOrientation_spinner);
         mStrokeWidthSeekbar = mDialogContent.findViewById(R.id.editStrokeWidth_seekbar);
         mCornerRadiusSeekbar = mDialogContent.findViewById(R.id.editCornerRadius_seekbar);
@@ -448,6 +523,21 @@ public class EditControlSideDialog extends SideDialogView {
             }
         });
 
+        // ASTRA: "Different mapping in menus" switch
+        mMenuMappingSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (internalChanges) return;
+            ControlData properties = mCurrentlyEditedButton.getProperties();
+            properties.useMenuKeycodes = isChecked;
+            if (isChecked) {
+                // Start from a copy of the normal mapping so the user only has to remove or change keys
+                if (properties.menuKeycodes == null) {
+                    properties.menuKeycodes = properties.keycodes.clone();
+                }
+                loadMenuKeycodeSelections(properties);
+            }
+            updateMenuMappingVisibility(isChecked);
+        });
+
         mAlphaSeekbar.setOnSeekBarChangeListener((SimpleSeekBarListener) (seekBar, progress, fromUser) -> {
             if (internalChanges) return;
             mCurrentlyEditedButton.getProperties().opacity = mAlphaSeekbar.getProgress() / 100f;
@@ -483,6 +573,25 @@ public class EditControlSideDialog extends SideDialogView {
                     mCurrentlyEditedButton.getProperties().keycodes[finalI] = KeycodeUtils.getValueByIndex(mKeycodeSpinners[finalI].getSelectedItemPosition() - mSpecialArray.size());
                 }
                 mKeycodeTextviews[finalI].setText((String) mKeycodeSpinners[finalI].getSelectedItem());
+            });
+        }
+
+        // ASTRA: same behavior for the second (menu) mapping, but writing into menuKeycodes.
+        // Nothing is written while menuKeycodes does not exist yet (switch never turned on).
+        for (int i = 0; i < mMenuKeycodeSpinners.length; ++i) {
+            int finalI = i;
+            mMenuKeycodeTextviews[i].setOnClickListener(v -> mMenuKeycodeSpinners[finalI].performClick());
+
+            mMenuKeycodeSpinners[i].setOnItemSelectedListener((SimpleItemSelectedListener) (parent, view, position, id) -> {
+                int[] menuKeycodes = mCurrentlyEditedButton.getProperties().menuKeycodes;
+                if (menuKeycodes != null && finalI < menuKeycodes.length) {
+                    if (position < mSpecialArray.size()) {
+                        menuKeycodes[finalI] = position - mSpecialArray.size();
+                    } else {
+                        menuKeycodes[finalI] = KeycodeUtils.getValueByIndex(position - mSpecialArray.size());
+                    }
+                }
+                mMenuKeycodeTextviews[finalI].setText((String) mMenuKeycodeSpinners[finalI].getSelectedItem());
             });
         }
 
