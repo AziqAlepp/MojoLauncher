@@ -67,6 +67,13 @@ public class ControlData {
     private float width;         //Dp instead of Px now
     private float height;        //Dp instead of Px now
 
+    // ASTRA: multi-function button.
+    // When useMenuKeycodes is on, menuKeycodes is sent instead of keycodes
+    // while the menu cursor is active. Old control maps have these as false/null,
+    // so they keep working exactly as before.
+    public boolean useMenuKeycodes;
+    public int[] menuKeycodes;  //Should store up to 4 keys
+
     public ControlData() {
         this("button");
     }
@@ -152,6 +159,9 @@ public class ControlData {
                 controlData.passThruEnabled,
                 controlData.bitmapTag
         );
+        // ASTRA: copy the multi-function fields too
+        this.useMenuKeycodes = controlData.useMenuKeycodes;
+        this.menuKeycodes = controlData.menuKeycodes != null ? controlData.menuKeycodes.clone() : null;
     }
 
     public static ControlData[] getSpecialButtons() {
@@ -264,6 +274,29 @@ public class ControlData {
                 return true;
 
         return false;
+    }
+
+    /**
+     * ASTRA: the keycodes this button should send right now.
+     * @param menuCursorActive true while the menu cursor is shown (not grabbing the mouse)
+     * @return menuKeycodes if the multi-function option is on, otherwise the normal keycodes
+     */
+    public int[] getActiveKeycodes(boolean menuCursorActive) {
+        if (menuCursorActive && useMenuKeycodes && menuKeycodes != null) {
+            return menuKeycodes;
+        }
+        return keycodes;
+    }
+
+    /**
+     * ASTRA: make sure menuKeycodes exists and always holds 4 slots,
+     * so the editor can read and write each slot safely.
+     */
+    public int[] getOrCreateMenuKeycodes() {
+        if (menuKeycodes == null || menuKeycodes.length != 4) {
+            menuKeycodes = inflateKeycodeArray(menuKeycodes == null ? new int[]{} : menuKeycodes);
+        }
+        return menuKeycodes;
     }
 
     //Getters || setters (with conversion for ease of use)
