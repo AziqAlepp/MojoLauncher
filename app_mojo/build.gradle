@@ -16,17 +16,9 @@ static def getDateSeconds() {
     }
 }
 
+// ASTRA: short version name, the last number goes up with every GitHub Actions build
 def getVersionName = {
-    def currentBranch = grgit.branch.current()
-    def latestCommit = grgit.log(maxCommits: 1)
-    def dateToday = getDate()
-    if(currentBranch == null || latestCommit == null) {
-        return "LOCAL-${dateToday}"
-    }else {
-        def branchName = currentBranch.getName()
-        def commitAbbreviation = latestCommit.abbreviatedId
-        return "astra-${dateToday}-${commitAbbreviation}-${branchName}"
-    }
+    return "1.0.${getDateSeconds()}"
 }
 
 def getCFApiKey = {
