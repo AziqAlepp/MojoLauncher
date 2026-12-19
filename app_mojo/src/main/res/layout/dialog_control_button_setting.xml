@@ -256,6 +256,173 @@
         tools:text="HELLO" />
 
 
+    <!-- ASTRA: MENU MAPPING SECTION (multi-function button).
+         A second set of 4 keys that is sent instead of the normal mapping
+         while the menu cursor is active. -->
+    <androidx.appcompat.widget.SwitchCompat
+        android:id="@+id/checkboxMenuMapping"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/_36sdp"
+        android:text="Different mapping in menus"
+
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/mapping_3_textview" />
+
+    <TextView
+        android:id="@+id/editMenuMapping_textView"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:paddingEnd="5dp"
+        android:text="Mapping while the menu cursor is active"
+
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/checkboxMenuMapping" />
+
+    <Spinner
+        android:id="@+id/menuMapping_spinner_1"
+        android:layout_width="0dp"
+        android:layout_height="30dp"
+        android:dropDownWidth="match_parent"
+        android:dropDownVerticalOffset="30dp"
+        android:gravity="center"
+        android:visibility="invisible"
+        android:background="@android:color/transparent"
+
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/menu_mapping_1_textview" />
+
+    <Spinner
+        android:id="@+id/menuMapping_spinner_2"
+        android:layout_width="0dp"
+        android:layout_height="30dp"
+        android:dropDownWidth="match_parent"
+        android:dropDownHorizontalOffset="30dp"
+        android:dropDownVerticalOffset="30dp"
+        android:gravity="center"
+        android:visibility="invisible"
+        android:background="@android:color/transparent"
+
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/menu_mapping_1_textview" />
+
+    <Spinner
+        android:id="@+id/menuMapping_spinner_3"
+        android:layout_width="0dp"
+        android:layout_height="30dp"
+        android:dropDownWidth="match_parent"
+        android:dropDownVerticalOffset="30dp"
+        android:gravity="center"
+        android:visibility="invisible"
+        android:background="@android:color/transparent"
+
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/menu_mapping_3_textview" />
+
+    <Spinner
+        android:id="@+id/menuMapping_spinner_4"
+        android:layout_width="0dp"
+        android:layout_height="30dp"
+        android:dropDownWidth="match_parent"
+        android:dropDownVerticalOffset="30dp"
+        android:visibility="invisible"
+        android:background="@android:color/transparent"
+
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/menu_mapping_3_textview" />
+
+    <TextView
+        android:id="@+id/menu_mapping_1_textview"
+        style="?android:attr/spinnerItemStyle"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/_30sdp"
+        android:ellipsize="marquee"
+        android:gravity="center"
+        android:singleLine="true"
+        android:textAlignment="inherit"
+
+        app:layout_constraintEnd_toStartOf="@id/menu_mapping_2_textview"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/editMenuMapping_textView"
+
+        tools:text="HELLO" />
+
+    <TextView
+        android:id="@+id/editMenuMapping_plus_1"
+        android:layout_width="wrap_content"
+        android:layout_height="0dp"
+        android:gravity="center"
+        android:text="+"
+
+        app:layout_constraintBottom_toBottomOf="@+id/menu_mapping_1_textview"
+        app:layout_constraintEnd_toEndOf="@+id/menu_mapping_1_textview"
+        app:layout_constraintStart_toEndOf="@id/menu_mapping_1_textview"
+        app:layout_constraintTop_toTopOf="@+id/menu_mapping_1_textview" />
+
+    <TextView
+        android:id="@+id/menu_mapping_2_textview"
+        style="?android:attr/spinnerItemStyle"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/_30sdp"
+        android:ellipsize="marquee"
+        android:gravity="center"
+        android:singleLine="true"
+        android:textAlignment="inherit"
+
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@id/menu_mapping_1_textview"
+        app:layout_constraintTop_toTopOf="@+id/menu_mapping_1_textview"
+
+        tools:text="HELLO" />
+
+    <TextView
+        android:id="@+id/menu_mapping_3_textview"
+        style="?android:attr/spinnerItemStyle"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/_30sdp"
+        android:ellipsize="marquee"
+        android:gravity="center"
+        android:singleLine="true"
+        android:textAlignment="inherit"
+
+        app:layout_constraintEnd_toStartOf="@id/menu_mapping_4_textview"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/menu_mapping_1_textview"
+
+        tools:text="HELLO" />
+
+    <TextView
+        android:id="@+id/editMenuMapping_plus_3"
+        android:layout_width="wrap_content"
+        android:layout_height="0dp"
+        android:gravity="center"
+        android:text="+"
+
+        app:layout_constraintBottom_toBottomOf="@+id/menu_mapping_3_textview"
+        app:layout_constraintEnd_toEndOf="@+id/menu_mapping_3_textview"
+        app:layout_constraintStart_toEndOf="@id/menu_mapping_3_textview"
+        app:layout_constraintTop_toBottomOf="@+id/menu_mapping_1_textview" />
+
+    <TextView
+        android:id="@+id/menu_mapping_4_textview"
+        style="?android:attr/spinnerItemStyle"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/_30sdp"
+        android:ellipsize="marquee"
+        android:gravity="center"
+        android:singleLine="true"
+        android:textAlignment="inherit"
+
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@id/menu_mapping_3_textview"
+        app:layout_constraintTop_toTopOf="@id/menu_mapping_3_textview"
+
+        tools:text="HELLO" />
+
+
     <!-- ORIENTATION SECTION -->
     <TextView
         android:id="@+id/editOrientation_textView"
@@ -267,7 +434,7 @@
         android:text="@string/customctrl_orientation"
 
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/mapping_3_textview" />
+        app:layout_constraintTop_toBottomOf="@+id/menu_mapping_3_textview" />
 
     <Spinner
         android:id="@+id/editOrientation_spinner"
@@ -526,4 +693,3 @@
 
 
 </androidx.constraintlayout.widget.ConstraintLayout>
-
