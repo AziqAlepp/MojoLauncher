@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- ASTRA: cursor style choices. Values must match the cases in GameCursorView -->
+    <string-array name="astra_cursor_entries">
+        <item>Default arrow</item>
+        <item>Astra arrow</item>
+        <item>Dot</item>
+        <item>Crosshair</item>
+    </string-array>
+    <string-array name="astra_cursor_values" translatable="false">
+        <item>default</item>
+        <item>astra</item>
+        <item>dot</item>
+        <item>cross</item>
+    </string-array>
+</resources>
