@@ -59,6 +59,7 @@ import git.artdeell.mojo.input.ControlJoystickData;
 import git.artdeell.mojo.input.ControlLayout;
 import git.artdeell.mojo.input.CustomControls;
 import git.artdeell.mojo.input.EditorExitable;
+import git.artdeell.mojo.input.keyboard.AstraKeyboardDialog;
 import git.artdeell.mojo.input.keyboard.TouchCharInput;
 import git.artdeell.mojo.input.mouse.GyroControl;
 import git.artdeell.mojo.input.mouse.HotbarView;
@@ -246,7 +247,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
             setIntent(activityIntent);
 
-            setTitle("MojoLauncher (" + version + ")");
+            setTitle("Astra Launcher (" + version + ")");
 
             // Menu
             gameActionArrayAdapter = new ArrayAdapter<>(this,
@@ -419,10 +420,8 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     }
 
     private void dialogSendCustomKey() {
-        AlertDialog.Builder dialog = new AlertDialog.Builder(this);
-        dialog.setTitle(R.string.control_customkey);
-        dialog.setItems(KeycodeUtils.generateKeyName(), (dInterface, position) -> KeycodeUtils.execKeyIndex(position));
-        dialog.show();
+        // ASTRA: our own on-screen keyboard instead of the plain key list
+        new AstraKeyboardDialog(this).show();
     }
 
     boolean isInEditor;
