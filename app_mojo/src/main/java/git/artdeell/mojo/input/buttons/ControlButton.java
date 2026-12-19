@@ -44,6 +44,13 @@ public class ControlButton extends TextView implements ControlInterface {
 
     protected boolean mIsToggled = false;
 
+    // ASTRA: multi-function button support.
+    // true = the game has grabbed the mouse (in-game), false = the menu cursor is active.
+    private boolean mIsGrabbing = true;
+    // The keycodes that were sent on press, so the release sends the exact same ones
+    // even if the grab state changes while the button is held.
+    private int[] mPressedKeycodes = null;
+
     public ControlButton(ControlLayout layout, ControlData properties) {
         super(layout.getContext());
         mControlLayout = layout;
@@ -67,6 +74,13 @@ public class ControlButton extends TextView implements ControlInterface {
 
     public ControlData getProperties() {
         return mProperties;
+    }
+
+    @Override
+    public void onGrabState(boolean isGrabbing) {
+        // ASTRA: remember whether we are in-game or in a menu, then keep the normal behavior
+        mIsGrabbing = isGrabbing;
+        ControlInterface.super.onGrabState(isGrabbing);
     }
 
     private void setupBitmapTint() {
@@ -207,7 +221,18 @@ public class ControlButton extends TextView implements ControlInterface {
 
     public void sendKeyPresses(boolean isDown){
         setActivated(isDown);
-        for(int keycode : mProperties.keycodes){
+
+        // ASTRA: pick the keycodes for the current state (in-game or menu cursor).
+        // On press we choose and remember them, on release we reuse the same set.
+        int[] keycodes;
+        if(isDown || mPressedKeycodes == null) {
+            keycodes = mProperties.getActiveKeycodes(!mIsGrabbing);
+            mPressedKeycodes = keycodes;
+        } else {
+            keycodes = mPressedKeycodes;
+        }
+
+        for(int keycode : keycodes){
             if(keycode >= KeyEvent.KEYCODE_UNKNOWN){
                 CallbackBridge.setModifiers(keycode, isDown);
                 int modifiers = CallbackBridge.getCurrentMods();
@@ -217,6 +242,8 @@ public class ControlButton extends TextView implements ControlInterface {
                 sendSpecialKey(keycode, isDown);
             }
         }
+
+        if(!isDown) mPressedKeycodes = null;
     }
 
     private void sendSpecialKey(int keycode, boolean isDown){
