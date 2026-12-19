@@ -49,7 +49,8 @@ public class InGUIEventProcessor extends TouchEventProcessor {
                         float mainPointerY = motionEvent.getY(pointerIndex);
                         sendTouchCoordinates(mainPointerX, mainPointerY);
 
-                        if(!mIsMouseDown) {
+                        // ASTRA: when touch-click is disabled, the finger only moves the cursor
+                        if(!mIsMouseDown && !LauncherPreferences.PREF_NO_TOUCH_CLICK) {
                             if(LauncherPreferences.PREF_DISABLE_GESTURES) {
                                 enableMouse();
                             }else {
@@ -68,7 +69,9 @@ public class InGUIEventProcessor extends TouchEventProcessor {
                 mScroller.resetScrollOvershoot();
                 mTracker.cancelTracking();
 
-                if(singleTap && !mIsMouseDown) CallbackBridge.performClick(MotionEvent.BUTTON_PRIMARY);
+                // ASTRA: a tap does not left click when touch-click is disabled
+                if(singleTap && !mIsMouseDown && !LauncherPreferences.PREF_NO_TOUCH_CLICK)
+                    CallbackBridge.performClick(MotionEvent.BUTTON_PRIMARY);
 
                 if(mIsMouseDown) disableMouse();
                 resetMove();
