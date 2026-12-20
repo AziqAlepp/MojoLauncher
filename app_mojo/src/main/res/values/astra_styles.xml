@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ASTRA: one row in the home screen sidebar -->
+    <!-- ASTRA: older sidebar row, kept so nothing that still uses it breaks -->
     <style name="AstraNavItem">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">44dp</item>
@@ -14,5 +14,48 @@
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
         <item name="drawableStartSize">20dp</item>
+    </style>
+
+    <!-- ASTRA: quick action tile on the home screen -->
+    <style name="AstraTile">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">52dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_margin">4dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:drawablePadding">10dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/primary_text</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:background">@drawable/astra_card_bg</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="drawableStartSize">20dp</item>
+    </style>
+
+    <!-- ASTRA: small pill button -->
+    <style name="AstraChip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">36dp</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/primary_text</item>
+        <item name="android:background">@drawable/astra_chip_bg</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!-- ASTRA: rounded switch -->
+    <style name="AstraSwitch" parent="Widget.AppCompat.CompoundButton.Switch">
+        <item name="track">@drawable/astra_switch_track</item>
+        <item name="android:thumb">@drawable/astra_switch_thumb</item>
+        <item name="switchMinWidth">44dp</item>
+        <item name="showText">false</item>
     </style>
 </resources>
