@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ASTRA: home screen, landscape only. Sidebar on the left, instance card and Play button on the right.
+<!-- ASTRA: home page, landscape only. The instance card on the left and six quick actions on the right.
      All view ids are kept so MainMenuFragment keeps working. -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -9,148 +9,137 @@
     android:layout_height="match_parent"
     android:background="@color/background_app">
 
-    <!-- SIDEBAR -->
-    <ScrollView
-        android:id="@+id/astra_sidebar"
-        android:layout_width="190dp"
-        android:layout_height="0dp"
-        android:background="@color/background_bottom_bar"
-        android:scrollbars="none"
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="16dp"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
+        <!-- INSTANCE CARD -->
         <LinearLayout
-            android:layout_width="match_parent"
+            android:id="@+id/astra_card"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:layout_weight="1.1"
+            android:background="@drawable/astra_card_bg"
             android:orientation="vertical"
-            android:padding="8dp">
+            android:padding="16dp">
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:letterSpacing="0.15"
-                android:paddingStart="14dp"
-                android:paddingTop="6dp"
-                android:paddingBottom="12dp"
-                android:text="ASTRA LAUNCHER"
-                android:textColor="@color/minebutton_color"
-                android:textSize="11sp"
+                android:letterSpacing="0.12"
+                android:paddingStart="4dp"
+                android:paddingBottom="8dp"
+                android:text="JUMP BACK IN"
+                android:textColor="@color/secondary_text"
+                android:textSize="11sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.kdt.mcgui.mcVersionSpinner
+                    android:id="@+id/mc_version_spinner"
+                    android:layout_width="0dp"
+                    android:layout_height="@dimen/_52sdp"
+                    android:layout_weight="1"
+                    android:background="@android:color/transparent"
+                    android:drawableEnd="@drawable/spinner_arrow"
+                    app:drawableEndIntegerScaling="true"
+                    app:drawableEndPadding="@dimen/_1sdp"
+                    app:drawableEndSize="@dimen/_12sdp"
+                    app:drawableStartIntegerScaling="true"
+                    app:drawableStartSize="@dimen/_36sdp" />
+
+                <ImageButton
+                    android:id="@+id/edit_profile_button"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/astra_nav_bg"
+                    android:src="@drawable/ic_px_edit" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/play_button"
+                android:layout_width="match_parent"
+                android:layout_height="54dp"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/astra_play_bg"
+                android:text="@string/main_play"
+                android:textAllCaps="true"
+                android:textColor="#FFFFFFFF"
+                android:textSize="18sp"
                 android:textStyle="bold" />
-
-            <fr.spse.extended_view.ExtendedTextView
-                android:id="@+id/news_button"
-                style="@style/AstraNavItem"
-                android:drawableStart="@drawable/ic_px_book"
-                android:text="@string/mcl_tab_wiki" />
-
-            <fr.spse.extended_view.ExtendedTextView
-                android:id="@+id/social_media_button"
-                style="@style/AstraNavItem"
-                android:drawableStart="@drawable/ic_social_media"
-                android:text="@string/mcl_button_social_media" />
-
-            <fr.spse.extended_view.ExtendedTextView
-                android:id="@+id/custom_control_button"
-                style="@style/AstraNavItem"
-                android:drawableStart="@drawable/ic_px_gamepad"
-                android:text="@string/mcl_option_customcontrol" />
-
-            <fr.spse.extended_view.ExtendedTextView
-                android:id="@+id/install_jar_button"
-                style="@style/AstraNavItem"
-                android:drawableStart="@drawable/ic_px_java_run"
-                android:text="@string/main_install_jar_file" />
-
-            <fr.spse.extended_view.ExtendedTextView
-                android:id="@+id/share_logs_button"
-                style="@style/AstraNavItem"
-                android:drawableStart="@drawable/ic_px_sharelog"
-                android:text="@string/main_share_logs" />
-
-            <fr.spse.extended_view.ExtendedTextView
-                android:id="@+id/open_files_button"
-                style="@style/AstraNavItem"
-                android:drawableStart="@drawable/ic_px_folder"
-                android:text="@string/mcl_button_open_directory" />
         </LinearLayout>
-    </ScrollView>
 
-    <View
-        android:id="@+id/astra_sidebar_divider"
-        android:layout_width="1dp"
-        android:layout_height="0dp"
-        android:background="@color/background_overlay"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toEndOf="@id/astra_sidebar"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <!-- INSTANCE CARD -->
-    <LinearLayout
-        android:id="@+id/astra_card"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="20dp"
-        android:layout_marginEnd="20dp"
-        android:background="@drawable/astra_card_bg"
-        android:orientation="vertical"
-        android:padding="16dp"
-        app:layout_constrainedWidth="true"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.5"
-        app:layout_constraintStart_toEndOf="@id/astra_sidebar_divider"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintWidth_max="460dp">
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:letterSpacing="0.12"
-            android:paddingStart="4dp"
-            android:paddingBottom="8dp"
-            android:text="JUMP BACK IN"
-            android:textColor="@color/secondary_text"
-            android:textSize="11sp" />
-
+        <!-- QUICK ACTIONS -->
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_weight="1"
+            android:orientation="vertical">
 
-            <com.kdt.mcgui.mcVersionSpinner
-                android:id="@+id/mc_version_spinner"
-                android:layout_width="0dp"
-                android:layout_height="@dimen/_52sdp"
-                android:layout_weight="1"
-                android:background="@android:color/transparent"
-                android:drawableEnd="@drawable/spinner_arrow"
-                app:drawableEndIntegerScaling="true"
-                app:drawableEndPadding="@dimen/_1sdp"
-                app:drawableEndSize="@dimen/_12sdp"
-                app:drawableStartIntegerScaling="true"
-                app:drawableStartSize="@dimen/_36sdp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
 
-            <ImageButton
-                android:id="@+id/edit_profile_button"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="@drawable/astra_nav_bg"
-                android:src="@drawable/ic_px_edit" />
+                <fr.spse.extended_view.ExtendedTextView
+                    android:id="@+id/news_button"
+                    style="@style/AstraTile"
+                    android:drawableStart="@drawable/ic_px_book"
+                    android:text="@string/mcl_tab_wiki" />
+
+                <fr.spse.extended_view.ExtendedTextView
+                    android:id="@+id/social_media_button"
+                    style="@style/AstraTile"
+                    android:drawableStart="@drawable/ic_social_media"
+                    android:text="@string/mcl_button_social_media" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <fr.spse.extended_view.ExtendedTextView
+                    android:id="@+id/custom_control_button"
+                    style="@style/AstraTile"
+                    android:drawableStart="@drawable/ic_px_gamepad"
+                    android:text="@string/mcl_option_customcontrol" />
+
+                <fr.spse.extended_view.ExtendedTextView
+                    android:id="@+id/install_jar_button"
+                    style="@style/AstraTile"
+                    android:drawableStart="@drawable/ic_px_java_run"
+                    android:text="@string/main_install_jar_file" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <fr.spse.extended_view.ExtendedTextView
+                    android:id="@+id/share_logs_button"
+                    style="@style/AstraTile"
+                    android:drawableStart="@drawable/ic_px_sharelog"
+                    android:text="@string/main_share_logs" />
+
+                <fr.spse.extended_view.ExtendedTextView
+                    android:id="@+id/open_files_button"
+                    style="@style/AstraTile"
+                    android:drawableStart="@drawable/ic_px_folder"
+                    android:text="@string/mcl_button_open_directory" />
+            </LinearLayout>
         </LinearLayout>
-
-        <Button
-            android:id="@+id/play_button"
-            android:layout_width="match_parent"
-            android:layout_height="54dp"
-            android:layout_marginTop="14dp"
-            android:background="@drawable/astra_play_bg"
-            android:text="@string/main_play"
-            android:textAllCaps="true"
-            android:textColor="#FFFFFFFF"
-            android:textSize="18sp"
-            android:textStyle="bold" />
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
