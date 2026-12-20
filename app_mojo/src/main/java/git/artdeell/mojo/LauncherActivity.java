@@ -19,6 +19,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentContainerView;
 import androidx.fragment.app.FragmentManager;
@@ -31,6 +32,7 @@ import git.artdeell.mojo.extra.ExtraCore;
 import git.artdeell.mojo.extra.ExtraListener;
 import git.artdeell.mojo.fragments.MainMenuFragment;
 import git.artdeell.mojo.fragments.MicrosoftLoginFragment;
+import git.artdeell.mojo.fragments.ModManagerFragment;
 import git.artdeell.mojo.fragments.SelectAuthFragment;
 import git.artdeell.mojo.instances.Instance;
 import git.artdeell.mojo.instances.InstanceInstaller;
@@ -53,19 +55,30 @@ public class LauncherActivity extends BaseActivity {
 
     private FragmentContainerView mFragmentView;
     private ImageButton mSettingsButton;
+    // ASTRA: rail buttons on the left side of the launcher
+    private View mRailHome, mRailMods;
     private ProgressLayout mProgressLayout;
     private ProgressServiceKeeper mProgressServiceKeeper;
     private NotificationManager mNotificationManager;
     private static ActivityResultLauncher<String> mRequestPermissionLauncher;
 
-    /* Allows to switch from one button "type" to another */
+    /* Keeps the rail in sync with the page that is open */
     private final FragmentManager.FragmentLifecycleCallbacks mFragmentCallbackListener = new FragmentManager.FragmentLifecycleCallbacks() {
         @Override
         public void onFragmentResumed(@NonNull FragmentManager fm, @NonNull Fragment f) {
-            mSettingsButton.setImageDrawable(ContextCompat.getDrawable(getBaseContext(), f instanceof MainMenuFragment
-                    ? R.drawable.ic_px_sliders : R.drawable.ic_px_home));
+            // Dialogs are not pages
+            if(f instanceof DialogFragment) return;
+            updateRailSelection(f);
         }
     };
+
+    private void updateRailSelection(Fragment f) {
+        boolean home = f instanceof MainMenuFragment;
+        boolean mods = f instanceof ModManagerFragment;
+        if(mRailHome != null) mRailHome.setSelected(home);
+        if(mRailMods != null) mRailMods.setSelected(mods);
+        mSettingsButton.setSelected(!home && !mods);
+    }
 
     /* Listener for the back button in settings */
     private final ExtraListener<String> mBackPreferenceListener = (key, value) -> {
@@ -86,17 +99,32 @@ public class LauncherActivity extends BaseActivity {
         return false;
     };
 
-    /* Listener for the settings fragment */
+    /* Rail: settings button */
     private final View.OnClickListener mSettingButtonListener = v -> {
         FragmentManager manager = getSupportFragmentManager();
         if(manager.isStateSaved()) return;
         Fragment fragment = manager.findFragmentById(mFragmentView.getId());
-        if(fragment instanceof MainMenuFragment){
-            Tools.swapFragment(this, LauncherPreferenceFragment.class, SETTING_FRAGMENT_TAG, null);
-        } else{
-            // The setting button doubles as a home button now
-            Tools.backToMainMenu(this);
-        }
+        // Already on the settings page
+        if(fragment != null && fragment.getClass().equals(LauncherPreferenceFragment.class)) return;
+        Tools.swapFragment(this, LauncherPreferenceFragment.class, SETTING_FRAGMENT_TAG, null);
+    };
+
+    /* Rail: home button */
+    private final View.OnClickListener mRailHomeListener = v -> {
+        FragmentManager manager = getSupportFragmentManager();
+        if(manager.isStateSaved()) return;
+        Fragment fragment = manager.findFragmentById(mFragmentView.getId());
+        if(fragment instanceof MainMenuFragment) return;
+        Tools.backToMainMenu(this);
+    };
+
+    /* Rail: mods button */
+    private final View.OnClickListener mRailModsListener = v -> {
+        FragmentManager manager = getSupportFragmentManager();
+        if(manager.isStateSaved()) return;
+        Fragment fragment = manager.findFragmentById(mFragmentView.getId());
+        if(fragment instanceof ModManagerFragment) return;
+        Tools.swapFragment(this, ModManagerFragment.class, ModManagerFragment.TAG, null);
     };
 
     private final ExtraListener<Boolean> mLaunchGameListener = (key, value) -> {
@@ -187,6 +215,8 @@ public class LauncherActivity extends BaseActivity {
         ProgressKeeper.addTaskCountListener((mProgressServiceKeeper = new ProgressServiceKeeper(this)));
 
         mSettingsButton.setOnClickListener(mSettingButtonListener);
+        if(mRailHome != null) mRailHome.setOnClickListener(mRailHomeListener);
+        if(mRailMods != null) mRailMods.setOnClickListener(mRailModsListener);
         ProgressKeeper.addTaskCountListener(mProgressLayout);
         ExtraCore.addExtraListener(ExtraConstants.BACK_PREFERENCE, mBackPreferenceListener);
         ExtraCore.addExtraListener(ExtraConstants.SELECT_AUTH_METHOD, mSelectAuthMethod);
@@ -326,6 +356,8 @@ public class LauncherActivity extends BaseActivity {
     private void bindViews(){
         mFragmentView = findViewById(R.id.container_fragment);
         mSettingsButton = findViewById(R.id.setting_button);
+        mRailHome = findViewById(R.id.rail_home);
+        mRailMods = findViewById(R.id.rail_mods);
         mProgressLayout = findViewById(R.id.progress_layout);
     }
 }
