@@ -32,6 +32,7 @@ import git.artdeell.mojo.extra.ExtraCore;
 import git.artdeell.mojo.extra.ExtraListener;
 import git.artdeell.mojo.fragments.MainMenuFragment;
 import git.artdeell.mojo.fragments.MicrosoftLoginFragment;
+import git.artdeell.mojo.fragments.ModDownloadFragment;
 import git.artdeell.mojo.fragments.ModManagerFragment;
 import git.artdeell.mojo.fragments.SelectAuthFragment;
 import git.artdeell.mojo.instances.Instance;
@@ -74,7 +75,7 @@ public class LauncherActivity extends BaseActivity {
 
     private void updateRailSelection(Fragment f) {
         boolean home = f instanceof MainMenuFragment;
-        boolean mods = f instanceof ModManagerFragment;
+        boolean mods = f instanceof ModManagerFragment || f instanceof ModDownloadFragment;
         if(mRailHome != null) mRailHome.setSelected(home);
         if(mRailMods != null) mRailMods.setSelected(mods);
         mSettingsButton.setSelected(!home && !mods);
@@ -175,12 +176,14 @@ public class LauncherActivity extends BaseActivity {
     };
     @Override
     protected boolean shouldIgnoreNotch() {
-        return getResources().getConfiguration().orientation == ORIENTATION_PORTRAIT;
+        // ASTRA: always draw under the notch so the launcher fills the whole screen
+        return true;
     }
 
     @Override
     public boolean setFullscreen() {
-        return false;
+        // ASTRA: hide the status and navigation bars like a game does
+        return true;
     }
 
     @Override
