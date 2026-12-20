@@ -37,6 +37,11 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/mod_download"
+            style="@style/AstraChip"
+            android:text="Download mods" />
+
+        <TextView
             android:id="@+id/mod_refresh"
             style="@style/AstraChip"
             android:text="Refresh" />
