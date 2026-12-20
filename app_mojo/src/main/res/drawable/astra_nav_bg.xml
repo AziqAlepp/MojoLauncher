@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ASTRA: sidebar item background, transparent with a soft blue ripple -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#334A74FF">
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFFFF" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+</ripple>
