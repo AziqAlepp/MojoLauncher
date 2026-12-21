@@ -3,17 +3,18 @@
     <color name="control_button_color">#4CC4C4C4</color>
     <color name="control_button_pressed_color">#4D000000</color>
 
-    <!-- ASTRA theme: deep navy backgrounds with a blue accent taken from the logo -->
-    <color name="minebutton_color">#4A74FF</color>
-    <color name="minebutton_secondary">#0F1D45</color>
-    <color name="background_app">#060B1F</color>
+    <!-- ASTRA theme: black and gray surfaces with a green accent, like the Modrinth app -->
+    <color name="minebutton_color">#1BD96A</color>
+    <color name="minebutton_secondary">#202328</color>
+    <color name="background_app">#16181C</color>
     <color name="divider">@color/background_overlay</color>
-    <color name="background_overlay">#1E3A8A</color>
-    <color name="background_status_bar">#0A1330</color>
-    <color name="background_bottom_bar">#0A1330</color>
+    <color name="background_overlay">#34373F</color>
+    <color name="background_status_bar">#121316</color>
+    <color name="background_bottom_bar">#121316</color>
     <color name="icon_outline_color">#FFFFFF</color>
 
+    <color name="on_accent">#0B0D10</color>
     <color name="primary_text">#FFFFFF</color>
-    <color name="secondary_text">#8FA6D9</color>
+    <color name="secondary_text">#96A2B0</color>
 
 </resources>

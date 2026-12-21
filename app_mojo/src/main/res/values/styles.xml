@@ -52,14 +52,15 @@
         <item name="switchMinWidth">40dp</item>
     </style>
 
-    <!-- ASTRA: every button in the launcher now uses the blue rounded look instead of the cyan Mojo one -->
+    <!-- ASTRA: every button in the launcher uses the green rounded look with dark text -->
     <style name="MojoLauncher.Button" parent="Widget.AppCompat.Button">
         <item name="android:background">@drawable/astra_button_bg</item>
-        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:textColor">@color/astra_button_text</item>
     </style>
 
     <style name="MojoLauncher.Button.Toggle" parent="MojoLauncher.Button">
         <item name="android:background">@drawable/astra_button_toggle_bg</item>
+        <item name="android:textColor">@color/astra_toggle_text</item>
     </style>
 
 
