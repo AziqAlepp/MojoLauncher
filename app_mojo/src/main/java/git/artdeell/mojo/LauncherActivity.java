@@ -30,6 +30,7 @@ import git.artdeell.mojo.authenticator.accounts.Accounts;
 import git.artdeell.mojo.extra.ExtraConstants;
 import git.artdeell.mojo.extra.ExtraCore;
 import git.artdeell.mojo.extra.ExtraListener;
+import git.artdeell.mojo.fragments.AstraSettingsFragment;
 import git.artdeell.mojo.fragments.MainMenuFragment;
 import git.artdeell.mojo.fragments.MicrosoftLoginFragment;
 import git.artdeell.mojo.fragments.ModDownloadFragment;
@@ -106,8 +107,8 @@ public class LauncherActivity extends BaseActivity {
         if(manager.isStateSaved()) return;
         Fragment fragment = manager.findFragmentById(mFragmentView.getId());
         // Already on the settings page
-        if(fragment != null && fragment.getClass().equals(LauncherPreferenceFragment.class)) return;
-        Tools.swapFragment(this, LauncherPreferenceFragment.class, SETTING_FRAGMENT_TAG, null);
+        if(fragment instanceof AstraSettingsFragment) return;
+        Tools.swapFragment(this, AstraSettingsFragment.class, SETTING_FRAGMENT_TAG, null);
     };
 
     /* Rail: home button */
