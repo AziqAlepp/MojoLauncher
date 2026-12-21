@@ -37,15 +37,16 @@ import java.util.Set;
  */
 public class AstraKeyboardDialog extends Dialog {
     // Astra theme colors
-    private static final int BG = 0xF2060B1F;
-    private static final int BG_STROKE = 0xFF1E3A8A;
-    private static final int KEY_FILL = 0xFF0B1636;
-    private static final int SPECIAL_FILL = 0xFF12285A;
-    private static final int KEY_STROKE = 0xFF1E3A8A;
-    private static final int ACTIVE_FILL = 0xFF2F5BFF;
-    private static final int ACTIVE_STROKE = 0xFF8FB3FF;
-    private static final int TEXT = 0xFFCFE0FF;
-    private static final int TEXT_DIM = 0xFF7F95C9;
+    private static final int BG = 0xF216181C;
+    private static final int BG_STROKE = 0xFF34373F;
+    private static final int KEY_FILL = 0xFF1C1E22;
+    private static final int SPECIAL_FILL = 0xFF2B2E35;
+    private static final int KEY_STROKE = 0xFF34373F;
+    private static final int ACTIVE_FILL = 0xFF1BD96A;
+    private static final int ACTIVE_STROKE = 0xFF7CF0B0;
+    private static final int TEXT = 0xFFE6EAF0;
+    private static final int ON_ACCENT = 0xFF0B0D10;
+    private static final int TEXT_DIM = 0xFF96A2B0;
 
     private static final int GAP = Integer.MIN_VALUE;
     private static final int KEY_HEIGHT_DP = 34;
@@ -289,7 +290,7 @@ public class AstraKeyboardDialog extends Dialog {
         drawable.setColor(active ? ACTIVE_FILL : (key.special ? SPECIAL_FILL : KEY_FILL));
         drawable.setStroke(dp(1), active ? ACTIVE_STROKE : KEY_STROKE);
         button.setBackground(drawable);
-        button.setTextColor(active ? Color.WHITE : TEXT);
+        button.setTextColor(active ? ON_ACCENT : TEXT);
     }
 
     private TextView pill(String text) {
@@ -315,7 +316,7 @@ public class AstraKeyboardDialog extends Dialog {
         drawable.setColor(selected ? ACTIVE_FILL : KEY_FILL);
         drawable.setStroke(dp(1), selected ? ACTIVE_STROKE : KEY_STROKE);
         view.setBackground(drawable);
-        view.setTextColor(selected ? Color.WHITE : TEXT);
+        view.setTextColor(selected ? ON_ACCENT : TEXT);
     }
 
     private void selectPage(boolean keyboard) {
