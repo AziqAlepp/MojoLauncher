@@ -8,24 +8,34 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.drawable.RoundedBitmapDrawable;
+import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory;
 import androidx.fragment.app.Fragment;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.kdt.mcgui.ProgressLayout;
 
 import git.artdeell.mojo.MojoApplication;
 import git.artdeell.mojo.R;
 import git.artdeell.mojo.Tools;
 import git.artdeell.mojo.instances.Instance;
 import git.artdeell.mojo.instances.Instances;
+import git.artdeell.mojo.modding.modpacks.api.ModrinthApi;
+import git.artdeell.mojo.modding.modpacks.imagecache.ImageReceiver;
+import git.artdeell.mojo.modding.modpacks.imagecache.ModIconCache;
+import git.artdeell.mojo.modding.modpacks.models.Constants;
+import git.artdeell.mojo.modding.modpacks.models.ModDetail;
+import git.artdeell.mojo.modding.modpacks.models.ModItem;
 import git.artdeell.mojo.utils.FileUtils;
 
 import java.io.ByteArrayOutputStream;
@@ -46,8 +56,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * ASTRA: search mods on Modrinth and install them straight into the mods folder of the selected instance.
- * Required dependencies (like Fabric API) are installed too. Every download is checked against the SHA-1
+ * ASTRA: search Modrinth for mods, resource packs and modpacks.
+ * Mods and resource packs go straight into the folder of the selected instance, a modpack becomes a new instance.
+ * Required mod dependencies (like Fabric API) are installed too. Every download is checked against the SHA-1
  * that Modrinth publishes for the file.
  */
 public class ModDownloadFragment extends Fragment {
@@ -57,11 +68,19 @@ public class ModDownloadFragment extends Fragment {
     private static final String USER_AGENT = "AziqAlepp/AstraLauncher/1.0 (Astra Launcher)";
     private static final String[] LOADERS = {"fabric", "quilt", "forge", "neoforge"};
 
+    private static final int TYPE_MOD = 0;
+    private static final int TYPE_PACK = 1;
+    private static final int TYPE_MODPACK = 2;
+    private static final String[] PROJECT_TYPES = {"mod", "resourcepack", "modpack"};
+    private static final String[] TITLES = {"Download mods", "Download resource packs", "Download modpacks"};
+    private static final String[] NOUNS = {"mods", "resource packs", "modpacks"};
+
     private static class Hit {
         String projectId = "";
         String title = "";
         String author = "";
         String description = "";
+        String iconUrl = "";
         long downloads;
         boolean installing;
     }
@@ -70,9 +89,12 @@ public class ModDownloadFragment extends Fragment {
 
     private HitAdapter mAdapter;
     private EditText mVersion, mSearch;
-    private TextView mLoaderChip, mStatus, mSubtitle;
+    private TextView mLoaderChip, mStatus, mSubtitle, mTitle;
+    private TextView[] mTabs;
     private Context mAppContext;
+    private ModIconCache mIconCache;
     private int mLoaderIndex = 0;
+    private int mType = TYPE_MOD;
     private boolean mPrefilled = false;
 
     public ModDownloadFragment() {
@@ -82,11 +104,22 @@ public class ModDownloadFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         mAppContext = requireContext().getApplicationContext();
+        try {
+            mIconCache = new ModIconCache();
+        } catch (RuntimeException e) {
+            mIconCache = null;
+        }
         mVersion = view.findViewById(R.id.dl_version);
         mSearch = view.findViewById(R.id.dl_search);
         mLoaderChip = view.findViewById(R.id.dl_loader);
         mStatus = view.findViewById(R.id.dl_status);
         mSubtitle = view.findViewById(R.id.dl_subtitle);
+        mTitle = view.findViewById(R.id.dl_title);
+        mTabs = new TextView[]{
+                view.findViewById(R.id.dl_tab_mods),
+                view.findViewById(R.id.dl_tab_packs),
+                view.findViewById(R.id.dl_tab_modpacks)
+        };
         ListView list = view.findViewById(R.id.dl_list);
         View searchButton = view.findViewById(R.id.dl_search_button);
         View back = view.findViewById(R.id.dl_back);
@@ -94,6 +127,10 @@ public class ModDownloadFragment extends Fragment {
         mAdapter = new HitAdapter(requireContext());
         list.setAdapter(mAdapter);
 
+        for (int i = 0; i < mTabs.length; i++) {
+            final int type = i;
+            mTabs[i].setOnClickListener(v -> selectType(type));
+        }
         mLoaderChip.setOnClickListener(v -> {
             mLoaderIndex = (mLoaderIndex + 1) % LOADERS.length;
             updateLoaderChip();
@@ -110,6 +147,7 @@ public class ModDownloadFragment extends Fragment {
                 Tools.swapFragment(requireActivity(), ModManagerFragment.class, ModManagerFragment.TAG, null));
 
         updateLoaderChip();
+        updateTabs();
         setStatus("");
     }
 
@@ -121,6 +159,42 @@ public class ModDownloadFragment extends Fragment {
             prefillFromInstance();
             search();
         }
+    }
+
+    private void selectType(int type) {
+        if (type == mType) return;
+        mType = type;
+        updateTabs();
+        updateSubtitle();
+        mHits.clear();
+        mAdapter.notifyDataSetChanged();
+        search();
+    }
+
+    /** The selected tab uses the green button look, the other two use the dark chip look */
+    private void updateTabs() {
+        for (int i = 0; i < mTabs.length; i++) {
+            boolean selected = i == mType;
+            mTabs[i].setBackgroundResource(selected ? R.drawable.astra_button_bg : R.drawable.astra_chip_bg);
+            mTabs[i].setTextColor(getResources().getColor(selected ? R.color.on_accent : R.color.primary_text));
+        }
+        mTitle.setText(TITLES[mType]);
+        mLoaderChip.setVisibility(mType == TYPE_PACK ? View.GONE : View.VISIBLE);
+        mSearch.setHint("Search " + NOUNS[mType] + " on Modrinth");
+    }
+
+    private void updateSubtitle() {
+        if (mType == TYPE_MODPACK) {
+            mSubtitle.setText("A modpack is installed as a new instance.");
+            return;
+        }
+        Instance instance = Instances.loadSelectedInstance();
+        if (instance == null) {
+            mSubtitle.setText("No instance is selected.");
+            return;
+        }
+        String name = instance.name == null ? "" : instance.name;
+        mSubtitle.setText("Installing into: " + name);
     }
 
     /** Guess the game version and the mod loader from the selected instance. The user can change both. */
@@ -150,8 +224,7 @@ public class ModDownloadFragment extends Fragment {
         mVersion.setText(version);
 
         updateLoaderChip();
-        String name = instance.name == null ? "" : instance.name;
-        mSubtitle.setText("Installing into: " + name);
+        updateSubtitle();
     }
 
     private void updateLoaderChip() {
@@ -169,13 +242,16 @@ public class ModDownloadFragment extends Fragment {
         final String version = mVersion.getText().toString().trim();
         final String loader = LOADERS[mLoaderIndex];
         final String query = mSearch.getText().toString().trim();
+        final int type = mType;
         setStatus("Searching...");
 
         MojoApplication.sExecutorService.submit(() -> {
             try {
-                StringBuilder facets = new StringBuilder("[[\"project_type:mod\"]");
+                StringBuilder facets = new StringBuilder("[[\"project_type:").append(PROJECT_TYPES[type]).append("\"]");
                 if (!version.isEmpty()) facets.append(",[\"versions:").append(version).append("\"]");
-                facets.append(",[\"categories:").append(loader).append("\"]]");
+                // Resource packs have no mod loader
+                if (type != TYPE_PACK) facets.append(",[\"categories:").append(loader).append("\"]");
+                facets.append("]");
 
                 String url = API + "/search?limit=30&index=" + (query.isEmpty() ? "downloads" : "relevance")
                         + "&query=" + enc(query)
@@ -192,6 +268,7 @@ public class ModDownloadFragment extends Fragment {
                         hit.title = str(object, "title");
                         hit.author = str(object, "author");
                         hit.description = str(object, "description");
+                        hit.iconUrl = str(object, "icon_url");
                         JsonElement downloads = object.get("downloads");
                         hit.downloads = (downloads == null || downloads.isJsonNull()) ? 0 : downloads.getAsLong();
                         found.add(hit);
@@ -199,15 +276,17 @@ public class ModDownloadFragment extends Fragment {
                 }
 
                 Tools.runOnUiThread(() -> {
-                    if (!isAdded()) return;
+                    // The user may have switched tab while this search was running
+                    if (!isAdded() || type != mType) return;
                     mHits.clear();
                     mHits.addAll(found);
                     mAdapter.notifyDataSetChanged();
-                    setStatus(found.isEmpty() ? "No mods found for " + loader + " " + version + "." : "");
+                    String where = type == TYPE_PACK ? version : loader + " " + version;
+                    setStatus(found.isEmpty() ? "No " + NOUNS[type] + " found for " + where.trim() + "." : "");
                 });
             } catch (Exception e) {
                 Tools.runOnUiThread(() -> {
-                    if (isAdded()) setStatus("Search failed: " + e.getMessage());
+                    if (isAdded() && type == mType) setStatus("Search failed: " + e.getMessage());
                 });
             }
         });
@@ -218,19 +297,25 @@ public class ModDownloadFragment extends Fragment {
     private void install(Hit hit) {
         if (hit.installing) return;
 
+        final String version = mVersion.getText().toString().trim();
+        if (mType == TYPE_MODPACK) {
+            installModpack(hit, version);
+            return;
+        }
+
         Instance instance = Instances.loadSelectedInstance();
         if (instance == null) {
             Toast.makeText(mAppContext, "No instance is selected.", Toast.LENGTH_LONG).show();
             return;
         }
-        final File modsDir = new File(instance.getGameDirectory(), "mods");
-        if (!FileUtils.ensureDirectorySilently(modsDir)) {
-            Toast.makeText(mAppContext, "Could not open the mods folder.", Toast.LENGTH_LONG).show();
+        final boolean isMod = mType == TYPE_MOD;
+        final File targetDir = new File(instance.getGameDirectory(), isMod ? "mods" : "resourcepacks");
+        if (!FileUtils.ensureDirectorySilently(targetDir)) {
+            Toast.makeText(mAppContext, "Could not open the " + targetDir.getName() + " folder.", Toast.LENGTH_LONG).show();
             return;
         }
 
-        final String version = mVersion.getText().toString().trim();
-        final String loader = LOADERS[mLoaderIndex];
+        final String loader = isMod ? LOADERS[mLoaderIndex] : null;
 
         hit.installing = true;
         mAdapter.notifyDataSetChanged();
@@ -239,7 +324,7 @@ public class ModDownloadFragment extends Fragment {
             String message;
             try {
                 List<String> installed = new ArrayList<>();
-                installProject(hit.projectId, version, loader, modsDir, new HashSet<>(), 0, installed);
+                installProject(hit.projectId, version, loader, targetDir, new HashSet<>(), 0, installed, isMod);
                 if (installed.isEmpty()) {
                     message = hit.title + " is already installed.";
                 } else {
@@ -257,17 +342,65 @@ public class ModDownloadFragment extends Fragment {
         });
     }
 
-    /** Install the newest compatible build of a project and then its required dependencies */
-    private void installProject(String projectId, String version, String loader, File modsDir,
-                                Set<String> visited, int depth, List<String> installed) throws Exception {
+    /** Hand a Modrinth modpack to the launcher's own modpack installer, which creates a new instance */
+    private void installModpack(Hit hit, String version) {
+        if (!ProgressLayout.ensureNoOngoingTasks(requireContext())) return;
+
+        hit.installing = true;
+        mAdapter.notifyDataSetChanged();
+
+        MojoApplication.sExecutorService.submit(() -> {
+            String message;
+            try {
+                ModrinthApi api = new ModrinthApi();
+                ModItem item = new ModItem(Constants.SOURCE_MODRINTH, true, hit.projectId, hit.title, hit.description, hit.iconUrl);
+                ModDetail detail = api.getModDetails(item);
+                if (detail == null || detail.versionNames.length == 0) throw new IOException("the modpack has no versions");
+                int index = 0;
+                if (!version.isEmpty()) {
+                    for (int i = 0; i < detail.mcVersionNames.length; i++) {
+                        if (version.equals(detail.mcVersionNames[i])) {
+                            index = i;
+                            break;
+                        }
+                    }
+                }
+                final ModDetail finalDetail = detail;
+                final int finalIndex = index;
+                Tools.runOnUiThread(() -> api.handleModpackInstallation(mAppContext, finalDetail, finalIndex));
+                message = "Installing " + hit.title + ". Watch the progress bar.";
+            } catch (Exception e) {
+                message = "Install failed: " + e.getMessage();
+            }
+            final String finalMessage = message;
+            Tools.runOnUiThread(() -> {
+                hit.installing = false;
+                if (isAdded()) mAdapter.notifyDataSetChanged();
+                Toast.makeText(mAppContext, finalMessage, Toast.LENGTH_LONG).show();
+            });
+        });
+    }
+
+    /**
+     * Install the newest compatible build of a project and, for mods, its required dependencies.
+     * The loader is null for resource packs.
+     */
+    private void installProject(String projectId, String version, @Nullable String loader, File targetDir,
+                                Set<String> visited, int depth, List<String> installed, boolean isMod) throws Exception {
         if (projectId == null || projectId.isEmpty() || depth > 3 || !visited.add(projectId)) return;
 
-        String url = API + "/project/" + projectId + "/version?loaders=" + enc("[\"" + loader + "\"]");
-        if (!version.isEmpty()) url += "&game_versions=" + enc("[\"" + version + "\"]");
+        String url = API + "/project/" + projectId + "/version";
+        String separator = "?";
+        if (loader != null) {
+            url += separator + "loaders=" + enc("[\"" + loader + "\"]");
+            separator = "&";
+        }
+        if (!version.isEmpty()) url += separator + "game_versions=" + enc("[\"" + version + "\"]");
 
         JsonArray versions = new JsonParser().parse(httpGet(url)).getAsJsonArray();
         if (versions.size() == 0) {
-            throw new IOException("no " + loader + " build for " + (version.isEmpty() ? "any version" : version));
+            String what = loader != null ? "no " + loader + " build for " : "no build for ";
+            throw new IOException(what + (version.isEmpty() ? "any version" : version));
         }
         JsonObject chosen = versions.get(0).getAsJsonObject();
 
@@ -287,36 +420,41 @@ public class ModDownloadFragment extends Fragment {
         String filename = new File(str(file, "filename")).getName();
         if (filename.isEmpty()) throw new IOException("the file has no name");
 
-        if (!hasSimilar(modsDir, filename)) {
+        if (!hasSimilar(targetDir, filename, isMod)) {
             String sha1 = null;
             JsonObject hashes = file.getAsJsonObject("hashes");
             if (hashes != null) sha1 = str(hashes, "sha1");
-            download(str(file, "url"), new File(modsDir, filename), sha1);
+            download(str(file, "url"), new File(targetDir, filename), sha1);
             installed.add(filename);
         }
 
+        if (!isMod) return;
         JsonArray dependencies = chosen.getAsJsonArray("dependencies");
         if (dependencies != null) {
             for (JsonElement element : dependencies) {
                 JsonObject dependency = element.getAsJsonObject();
                 if ("required".equals(str(dependency, "dependency_type"))) {
-                    installProject(str(dependency, "project_id"), version, loader, modsDir, visited, depth + 1, installed);
+                    installProject(str(dependency, "project_id"), version, loader, targetDir, visited, depth + 1, installed, true);
                 }
             }
         }
     }
 
-    /** True if a mod with the same base name (for example "fabric-api") is already in the folder, on or off */
-    private static boolean hasSimilar(File modsDir, String filename) {
+    /**
+     * True if the same file is already in the folder, on or off. For mods a file with the same base name
+     * (for example "fabric-api") counts too. Resource packs are only compared by the exact file name.
+     */
+    private static boolean hasSimilar(File targetDir, String filename, boolean fuzzy) {
+        String lowerName = filename.toLowerCase(Locale.ROOT);
         String base = baseName(filename).toLowerCase(Locale.ROOT);
-        File[] existing = modsDir.listFiles();
+        File[] existing = targetDir.listFiles();
         if (existing == null) return false;
         for (File file : existing) {
             String name = file.getName().toLowerCase(Locale.ROOT);
-            if (name.equals(filename.toLowerCase(Locale.ROOT)) || name.equals(filename.toLowerCase(Locale.ROOT) + ".disabled")) {
+            if (name.equals(lowerName) || name.equals(lowerName + ".disabled")) {
                 return true;
             }
-            if (base.length() >= 3 && name.startsWith(base) && (name.endsWith(".jar") || name.endsWith(".jar.disabled"))) {
+            if (fuzzy && base.length() >= 3 && name.startsWith(base) && (name.endsWith(".jar") || name.endsWith(".jar.disabled"))) {
                 return true;
             }
         }
@@ -450,7 +588,30 @@ public class ModDownloadFragment extends Fragment {
             button.setText(hit.installing ? "Installing..." : "Install");
             button.setEnabled(!hit.installing);
             button.setOnClickListener(v -> install(hit));
+
+            bindIcon((ImageView) row.findViewById(R.id.res_icon), hit);
             return row;
+        }
+
+        /** Load the project icon through the launcher's icon cache. A recycled row drops its old request first. */
+        private void bindIcon(ImageView icon, Hit hit) {
+            Object previous = icon.getTag();
+            if (previous instanceof ImageReceiver && mIconCache != null) {
+                mIconCache.cancelImage((ImageReceiver) previous);
+            }
+            icon.setTag(null);
+            icon.setImageResource(R.drawable.astra_icon_placeholder);
+            if (mIconCache == null || hit.iconUrl.isEmpty()) return;
+
+            final ImageReceiver[] holder = new ImageReceiver[1];
+            holder[0] = bitmap -> {
+                if (icon.getTag() != holder[0] || bitmap == null) return;
+                RoundedBitmapDrawable drawable = RoundedBitmapDrawableFactory.create(icon.getResources(), bitmap);
+                drawable.setCornerRadius(icon.getResources().getDisplayMetrics().density * 10f);
+                icon.setImageDrawable(drawable);
+            };
+            icon.setTag(holder[0]);
+            mIconCache.getImage(holder[0], Constants.SOURCE_MODRINTH + "_" + hit.projectId, hit.iconUrl);
         }
     }
 }
