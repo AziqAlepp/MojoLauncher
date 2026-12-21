@@ -23,7 +23,7 @@ import git.artdeell.mojo.R;
  */
 public class GameCursorView extends View implements PlatformCursorImplementor {
     // ASTRA: colors for the built-in cursor styles
-    private static final int ASTRA_BLUE = 0xFF2F5BFF;
+    private static final int ASTRA_BLUE = 0xFF1BD96A;
     private static final int ASTRA_WHITE = 0xFFFFFFFF;
 
     private final Paint customCursorPaint = new Paint();
