@@ -8,6 +8,7 @@ import git.artdeell.mojo.Tools;
 import git.artdeell.mojo.authenticator.AuthType;
 import git.artdeell.mojo.utils.FileUtils;
 import git.artdeell.mojo.utils.JSONUtils;
+import git.artdeell.mojo.utils.SteveHead;
 
 import java.io.*;
 import java.net.URL;
@@ -89,7 +90,7 @@ public class Account {
      }
 
     public Bitmap getSkinFace(){
-        if(isLocal()) return null;
+        if(isLocal()) return SteveHead.get(); // ASTRA: offline accounts show Steve's head
         File skinFaceFile = getSkinFaceFile();
         if(!skinFaceFile.exists()) return null;
         if(mFaceCache == null) {
