@@ -1,12 +1,11 @@
 package git.artdeell.mojo.fragments;
 
-import static git.artdeell.mojo.Tools.openPath;
-
 import android.content.Context;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.ListView;
@@ -15,211 +14,422 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.widget.SwitchCompat;
 import androidx.fragment.app.Fragment;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import git.artdeell.mojo.MojoApplication;
 import git.artdeell.mojo.R;
 import git.artdeell.mojo.Tools;
 import git.artdeell.mojo.instances.Instance;
 import git.artdeell.mojo.instances.Instances;
 import git.artdeell.mojo.utils.FileUtils;
-import git.artdeell.mojo.utils.interfaces.SimpleTextWatcher;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.security.MessageDigest;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * ASTRA: lists the mods of the selected instance and lets the user turn each one on or off.
- * A mod is turned off by renaming "name.jar" to "name.jar.disabled", which the game ignores.
- * Turning it back on renames the file back, so nothing is ever deleted.
+ * ASTRA: search mods on Modrinth and install them straight into the mods folder of the selected instance.
+ * Required dependencies (like Fabric API) are installed too. Every download is checked against the SHA-1
+ * that Modrinth publishes for the file.
  */
-public class ModManagerFragment extends Fragment {
-    public static final String TAG = "ModManagerFragment";
+public class ModDownloadFragment extends Fragment {
+    public static final String TAG = "ModDownloadFragment";
 
-    private static final String JAR_SUFFIX = ".jar";
-    private static final String DISABLED_SUFFIX = ".disabled";
+    private static final String API = "https://api.modrinth.com/v2";
+    private static final String USER_AGENT = "AziqAlepp/AstraLauncher/1.0 (Astra Launcher)";
+    private static final String[] LOADERS = {"fabric", "quilt", "forge", "neoforge"};
 
-    private static class ModEntry {
-        File file;
-        boolean disabled;
-
-        ModEntry(File file, boolean disabled) {
-            this.file = file;
-            this.disabled = disabled;
-        }
-
-        String displayName() {
-            String name = file.getName();
-            if (name.endsWith(JAR_SUFFIX + DISABLED_SUFFIX)) {
-                return name.substring(0, name.length() - (JAR_SUFFIX.length() + DISABLED_SUFFIX.length()));
-            }
-            if (name.endsWith(JAR_SUFFIX)) {
-                return name.substring(0, name.length() - JAR_SUFFIX.length());
-            }
-            return name;
-        }
+    private static class Hit {
+        String projectId = "";
+        String title = "";
+        String author = "";
+        String description = "";
+        long downloads;
+        boolean installing;
     }
 
-    private final List<ModEntry> mAllMods = new ArrayList<>();
-    private final List<ModEntry> mShownMods = new ArrayList<>();
+    private final List<Hit> mHits = new ArrayList<>();
 
-    private ModAdapter mAdapter;
-    private ListView mList;
-    private TextView mEmpty, mSummary;
-    private EditText mSearch;
-    private File mModsDir;
-    private String mInstanceName = "";
+    private HitAdapter mAdapter;
+    private EditText mVersion, mSearch;
+    private TextView mLoaderChip, mStatus, mSubtitle;
+    private Context mAppContext;
+    private int mLoaderIndex = 0;
+    private boolean mPrefilled = false;
 
-    public ModManagerFragment() {
-        super(R.layout.fragment_mod_manager);
+    public ModDownloadFragment() {
+        super(R.layout.fragment_mod_download);
     }
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        mList = view.findViewById(R.id.mod_list);
-        mEmpty = view.findViewById(R.id.mod_empty);
-        mSummary = view.findViewById(R.id.mod_summary);
-        mSearch = view.findViewById(R.id.mod_search);
-        View refresh = view.findViewById(R.id.mod_refresh);
-        View openFolder = view.findViewById(R.id.mod_open_folder);
-        View download = view.findViewById(R.id.mod_download);
+        mAppContext = requireContext().getApplicationContext();
+        mVersion = view.findViewById(R.id.dl_version);
+        mSearch = view.findViewById(R.id.dl_search);
+        mLoaderChip = view.findViewById(R.id.dl_loader);
+        mStatus = view.findViewById(R.id.dl_status);
+        mSubtitle = view.findViewById(R.id.dl_subtitle);
+        ListView list = view.findViewById(R.id.dl_list);
+        View searchButton = view.findViewById(R.id.dl_search_button);
+        View back = view.findViewById(R.id.dl_back);
 
-        mAdapter = new ModAdapter(requireContext());
-        mList.setAdapter(mAdapter);
+        mAdapter = new HitAdapter(requireContext());
+        list.setAdapter(mAdapter);
 
-        refresh.setOnClickListener(v -> reload());
-        download.setOnClickListener(v ->
-                Tools.swapFragment(requireActivity(), ModDownloadFragment.class, ModDownloadFragment.TAG, null));
-        openFolder.setOnClickListener(v -> openModsFolder(v.getContext()));
-        mSearch.addTextChangedListener((SimpleTextWatcher) s -> applyFilter());
+        mLoaderChip.setOnClickListener(v -> {
+            mLoaderIndex = (mLoaderIndex + 1) % LOADERS.length;
+            updateLoaderChip();
+        });
+        searchButton.setOnClickListener(v -> search());
+        mSearch.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
+                search();
+                return true;
+            }
+            return false;
+        });
+        back.setOnClickListener(v ->
+                Tools.swapFragment(requireActivity(), ModManagerFragment.class, ModManagerFragment.TAG, null));
+
+        updateLoaderChip();
+        setStatus("");
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        reload();
+        if (!mPrefilled) {
+            mPrefilled = true;
+            prefillFromInstance();
+            search();
+        }
     }
 
-    /** Read the mods folder of the selected instance again */
-    private void reload() {
-        mAllMods.clear();
-        mModsDir = null;
-        mInstanceName = "";
+    /** Guess the game version and the mod loader from the selected instance. The user can change both. */
+    private void prefillFromInstance() {
+        Instance instance = Instances.loadSelectedInstance();
+        if (instance == null || instance.versionId == null) {
+            mSubtitle.setText("No instance is selected.");
+            return;
+        }
+        String id = instance.versionId;
+        String lower = id.toLowerCase(Locale.ROOT);
+
+        if (lower.contains("neoforge")) mLoaderIndex = 3;
+        else if (lower.contains("quilt")) mLoaderIndex = 1;
+        else if (lower.contains("forge")) mLoaderIndex = 2;
+        else mLoaderIndex = 0;
+
+        // The Minecraft version usually starts with "1.", loader versions usually do not
+        Matcher matcher = Pattern.compile("\\d+\\.\\d+(?:\\.\\d+)?").matcher(id);
+        String firstOne = null;
+        String last = null;
+        while (matcher.find()) {
+            last = matcher.group();
+            if (firstOne == null && last.startsWith("1.")) firstOne = last;
+        }
+        String version = firstOne != null ? firstOne : (last != null ? last : "");
+        mVersion.setText(version);
+
+        updateLoaderChip();
+        String name = instance.name == null ? "" : instance.name;
+        mSubtitle.setText("Installing into: " + name);
+    }
+
+    private void updateLoaderChip() {
+        mLoaderChip.setText(LOADERS[mLoaderIndex]);
+    }
+
+    private void setStatus(String text) {
+        mStatus.setText(text);
+        mStatus.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    /* SEARCH */
+
+    private void search() {
+        final String version = mVersion.getText().toString().trim();
+        final String loader = LOADERS[mLoaderIndex];
+        final String query = mSearch.getText().toString().trim();
+        setStatus("Searching...");
+
+        MojoApplication.sExecutorService.submit(() -> {
+            try {
+                StringBuilder facets = new StringBuilder("[[\"project_type:mod\"]");
+                if (!version.isEmpty()) facets.append(",[\"versions:").append(version).append("\"]");
+                facets.append(",[\"categories:").append(loader).append("\"]]");
+
+                String url = API + "/search?limit=30&index=" + (query.isEmpty() ? "downloads" : "relevance")
+                        + "&query=" + enc(query)
+                        + "&facets=" + enc(facets.toString());
+
+                JsonObject root = new JsonParser().parse(httpGet(url)).getAsJsonObject();
+                JsonArray hits = root.getAsJsonArray("hits");
+                List<Hit> found = new ArrayList<>();
+                if (hits != null) {
+                    for (JsonElement element : hits) {
+                        JsonObject object = element.getAsJsonObject();
+                        Hit hit = new Hit();
+                        hit.projectId = str(object, "project_id");
+                        hit.title = str(object, "title");
+                        hit.author = str(object, "author");
+                        hit.description = str(object, "description");
+                        JsonElement downloads = object.get("downloads");
+                        hit.downloads = (downloads == null || downloads.isJsonNull()) ? 0 : downloads.getAsLong();
+                        found.add(hit);
+                    }
+                }
+
+                Tools.runOnUiThread(() -> {
+                    if (!isAdded()) return;
+                    mHits.clear();
+                    mHits.addAll(found);
+                    mAdapter.notifyDataSetChanged();
+                    setStatus(found.isEmpty() ? "No mods found for " + loader + " " + version + "." : "");
+                });
+            } catch (Exception e) {
+                Tools.runOnUiThread(() -> {
+                    if (isAdded()) setStatus("Search failed: " + e.getMessage());
+                });
+            }
+        });
+    }
+
+    /* INSTALL */
+
+    private void install(Hit hit) {
+        if (hit.installing) return;
 
         Instance instance = Instances.loadSelectedInstance();
-        if (instance != null) {
-            mInstanceName = instance.name == null ? "" : instance.name;
-            mModsDir = new File(instance.getGameDirectory(), "mods");
-            File[] files = mModsDir.listFiles();
-            if (files != null) {
-                for (File file : files) {
-                    if (!file.isFile()) continue;
-                    String name = file.getName();
-                    boolean disabled = name.endsWith(JAR_SUFFIX + DISABLED_SUFFIX);
-                    if (!disabled && !name.endsWith(JAR_SUFFIX)) continue;
-                    mAllMods.add(new ModEntry(file, disabled));
+        if (instance == null) {
+            Toast.makeText(mAppContext, "No instance is selected.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        final File modsDir = new File(instance.getGameDirectory(), "mods");
+        if (!FileUtils.ensureDirectorySilently(modsDir)) {
+            Toast.makeText(mAppContext, "Could not open the mods folder.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        final String version = mVersion.getText().toString().trim();
+        final String loader = LOADERS[mLoaderIndex];
+
+        hit.installing = true;
+        mAdapter.notifyDataSetChanged();
+
+        MojoApplication.sExecutorService.submit(() -> {
+            String message;
+            try {
+                List<String> installed = new ArrayList<>();
+                installProject(hit.projectId, version, loader, modsDir, new HashSet<>(), 0, installed);
+                if (installed.isEmpty()) {
+                    message = hit.title + " is already installed.";
+                } else {
+                    message = "Installed: " + join(installed);
+                }
+            } catch (Exception e) {
+                message = "Install failed: " + e.getMessage();
+            }
+            final String finalMessage = message;
+            Tools.runOnUiThread(() -> {
+                hit.installing = false;
+                if (isAdded()) mAdapter.notifyDataSetChanged();
+                Toast.makeText(mAppContext, finalMessage, Toast.LENGTH_LONG).show();
+            });
+        });
+    }
+
+    /** Install the newest compatible build of a project and then its required dependencies */
+    private void installProject(String projectId, String version, String loader, File modsDir,
+                                Set<String> visited, int depth, List<String> installed) throws Exception {
+        if (projectId == null || projectId.isEmpty() || depth > 3 || !visited.add(projectId)) return;
+
+        String url = API + "/project/" + projectId + "/version?loaders=" + enc("[\"" + loader + "\"]");
+        if (!version.isEmpty()) url += "&game_versions=" + enc("[\"" + version + "\"]");
+
+        JsonArray versions = new JsonParser().parse(httpGet(url)).getAsJsonArray();
+        if (versions.size() == 0) {
+            throw new IOException("no " + loader + " build for " + (version.isEmpty() ? "any version" : version));
+        }
+        JsonObject chosen = versions.get(0).getAsJsonObject();
+
+        JsonArray files = chosen.getAsJsonArray("files");
+        if (files == null || files.size() == 0) throw new IOException("the build has no files");
+        JsonObject file = files.get(0).getAsJsonObject();
+        for (JsonElement element : files) {
+            JsonObject candidate = element.getAsJsonObject();
+            JsonElement primary = candidate.get("primary");
+            if (primary != null && !primary.isJsonNull() && primary.getAsBoolean()) {
+                file = candidate;
+                break;
+            }
+        }
+
+        // Never trust a file name from the network as a path
+        String filename = new File(str(file, "filename")).getName();
+        if (filename.isEmpty()) throw new IOException("the file has no name");
+
+        if (!hasSimilar(modsDir, filename)) {
+            String sha1 = null;
+            JsonObject hashes = file.getAsJsonObject("hashes");
+            if (hashes != null) sha1 = str(hashes, "sha1");
+            download(str(file, "url"), new File(modsDir, filename), sha1);
+            installed.add(filename);
+        }
+
+        JsonArray dependencies = chosen.getAsJsonArray("dependencies");
+        if (dependencies != null) {
+            for (JsonElement element : dependencies) {
+                JsonObject dependency = element.getAsJsonObject();
+                if ("required".equals(str(dependency, "dependency_type"))) {
+                    installProject(str(dependency, "project_id"), version, loader, modsDir, visited, depth + 1, installed);
                 }
             }
         }
-
-        Collections.sort(mAllMods, (a, b) ->
-                a.displayName().toLowerCase(Locale.ROOT).compareTo(b.displayName().toLowerCase(Locale.ROOT)));
-        applyFilter();
     }
 
-    /** Fill the visible list from the full list and the search text */
-    private void applyFilter() {
-        String query = mSearch.getText().toString().trim().toLowerCase(Locale.ROOT);
-        mShownMods.clear();
-        for (ModEntry entry : mAllMods) {
-            if (query.isEmpty() || entry.displayName().toLowerCase(Locale.ROOT).contains(query)) {
-                mShownMods.add(entry);
+    /** True if a mod with the same base name (for example "fabric-api") is already in the folder, on or off */
+    private static boolean hasSimilar(File modsDir, String filename) {
+        String base = baseName(filename).toLowerCase(Locale.ROOT);
+        File[] existing = modsDir.listFiles();
+        if (existing == null) return false;
+        for (File file : existing) {
+            String name = file.getName().toLowerCase(Locale.ROOT);
+            if (name.equals(filename.toLowerCase(Locale.ROOT)) || name.equals(filename.toLowerCase(Locale.ROOT) + ".disabled")) {
+                return true;
+            }
+            if (base.length() >= 3 && name.startsWith(base) && (name.endsWith(".jar") || name.endsWith(".jar.disabled"))) {
+                return true;
             }
         }
-        mAdapter.notifyDataSetChanged();
-        updateTexts();
+        return false;
     }
 
-    private void updateTexts() {
-        int disabled = 0;
-        for (ModEntry entry : mAllMods) if (entry.disabled) disabled++;
-        int enabled = mAllMods.size() - disabled;
-
-        if (mModsDir == null) {
-            mSummary.setText("");
-            mEmpty.setText("No instance is selected.");
-        } else {
-            String prefix = mInstanceName.isEmpty() ? "" : mInstanceName + "  \u00B7  ";
-            mSummary.setText(prefix + enabled + " on, " + disabled + " off");
-            mEmpty.setText(mAllMods.isEmpty()
-                    ? "No mods found in this instance."
-                    : "No mod matches your search.");
-        }
-        mEmpty.setVisibility(mShownMods.isEmpty() ? View.VISIBLE : View.GONE);
+    /** "fabric-api-0.119.2+1.21.4.jar" gives "fabric-api" */
+    private static String baseName(String filename) {
+        Matcher matcher = Pattern.compile("^(.*?)[-_+ ]v?\\d").matcher(filename);
+        if (matcher.find()) return matcher.group(1);
+        int dot = filename.lastIndexOf('.');
+        return dot > 0 ? filename.substring(0, dot) : filename;
     }
 
-    private void openModsFolder(Context context) {
-        if (mModsDir == null) {
-            Toast.makeText(context, "No instance is selected.", Toast.LENGTH_LONG).show();
-            return;
-        }
-        if (FileUtils.ensureDirectorySilently(mModsDir)) {
-            openPath(context, mModsDir, false);
-        } else {
-            Toast.makeText(context, R.string.gamedir_open_failed, Toast.LENGTH_LONG).show();
+    private static void download(String url, File target, String sha1) throws Exception {
+        if (url == null || url.isEmpty()) throw new IOException("the file has no download link");
+        File part = new File(target.getParentFile(), target.getName() + ".part");
+        HttpURLConnection connection = open(url);
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-1");
+            try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(part)) {
+                byte[] buffer = new byte[16384];
+                int read;
+                while ((read = in.read(buffer)) > 0) {
+                    out.write(buffer, 0, read);
+                    digest.update(buffer, 0, read);
+                }
+            }
+            if (sha1 != null && !sha1.isEmpty()) {
+                StringBuilder actual = new StringBuilder();
+                for (byte b : digest.digest()) actual.append(String.format("%02x", b));
+                if (!actual.toString().equalsIgnoreCase(sha1)) {
+                    //noinspection ResultOfMethodCallIgnored
+                    part.delete();
+                    throw new IOException("the download is corrupted (checksum mismatch)");
+                }
+            }
+            if (!part.renameTo(target)) throw new IOException("could not save " + target.getName());
+        } finally {
+            connection.disconnect();
+            if (part.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                part.delete();
+            }
         }
     }
 
-    /**
-     * Turn one mod on or off by renaming its file.
-     * @return true if the file was renamed
-     */
-    private boolean setModEnabled(ModEntry entry, boolean enabled) {
-        if (entry.disabled == !enabled) return true; // already in the wanted state
+    /* HTTP and JSON helpers */
 
-        String name = entry.file.getName();
-        String newName = enabled
-                ? name.substring(0, name.length() - DISABLED_SUFFIX.length())
-                : name + DISABLED_SUFFIX;
-        File target = new File(entry.file.getParentFile(), newName);
-
-        if (target.exists()) {
-            Toast.makeText(requireContext(), "A file named " + newName + " already exists.", Toast.LENGTH_LONG).show();
-            return false;
+    private static HttpURLConnection open(String url) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        connection.setRequestProperty("User-Agent", USER_AGENT);
+        connection.setConnectTimeout(15000);
+        connection.setReadTimeout(30000);
+        int code = connection.getResponseCode();
+        if (code != HttpURLConnection.HTTP_OK) {
+            connection.disconnect();
+            throw new IOException("HTTP " + code);
         }
-        if (!entry.file.renameTo(target)) {
-            Toast.makeText(requireContext(), "Could not rename " + name, Toast.LENGTH_LONG).show();
-            return false;
-        }
-        entry.file = target;
-        entry.disabled = !enabled;
-        return true;
+        return connection;
     }
 
-    private static String formatSize(long bytes) {
-        if (bytes < 1024) return bytes + " B";
-        if (bytes < 1024 * 1024) return String.format(Locale.ROOT, "%.1f KB", bytes / 1024f);
-        return String.format(Locale.ROOT, "%.1f MB", bytes / (1024f * 1024f));
+    private static String httpGet(String url) throws IOException {
+        HttpURLConnection connection = open(url);
+        try (InputStream in = connection.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) > 0) out.write(buffer, 0, read);
+            return out.toString("UTF-8");
+        } finally {
+            connection.disconnect();
+        }
     }
 
-    private class ModAdapter extends BaseAdapter {
+    private static String enc(String value) throws IOException {
+        return URLEncoder.encode(value, "UTF-8");
+    }
+
+    private static String str(JsonObject object, String key) {
+        JsonElement element = object.get(key);
+        return (element == null || element.isJsonNull()) ? "" : element.getAsString();
+    }
+
+    private static String join(List<String> items) {
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) builder.append(", ");
+            builder.append(items.get(i));
+        }
+        return builder.toString();
+    }
+
+    private static String formatCount(long count) {
+        if (count >= 1_000_000) return String.format(Locale.ROOT, "%.1fM", count / 1_000_000f);
+        if (count >= 1_000) return String.format(Locale.ROOT, "%.1fK", count / 1_000f);
+        return String.valueOf(count);
+    }
+
+    private class HitAdapter extends BaseAdapter {
         private final LayoutInflater mInflater;
 
-        ModAdapter(Context context) {
+        HitAdapter(Context context) {
             mInflater = LayoutInflater.from(context);
         }
 
         @Override
         public int getCount() {
-            return mShownMods.size();
+            return mHits.size();
         }
 
         @Override
-        public ModEntry getItem(int position) {
-            return mShownMods.get(position);
+        public Hit getItem(int position) {
+            return mHits.get(position);
         }
 
         @Override
@@ -229,31 +439,17 @@ public class ModManagerFragment extends Fragment {
 
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
-            View row = convertView != null ? convertView : mInflater.inflate(R.layout.item_astra_mod, parent, false);
-            ModEntry entry = getItem(position);
+            View row = convertView != null ? convertView : mInflater.inflate(R.layout.item_astra_mod_result, parent, false);
+            Hit hit = getItem(position);
 
-            TextView name = row.findViewById(R.id.mod_name);
-            TextView info = row.findViewById(R.id.mod_info);
-            SwitchCompat toggle = row.findViewById(R.id.mod_switch);
+            ((TextView) row.findViewById(R.id.res_name)).setText(hit.title);
+            ((TextView) row.findViewById(R.id.res_info)).setText("by " + hit.author + "  \u00B7  " + formatCount(hit.downloads) + " downloads");
+            ((TextView) row.findViewById(R.id.res_desc)).setText(hit.description);
 
-            name.setText(entry.displayName());
-            info.setText(formatSize(entry.file.length()) + "  \u00B7  " + (entry.disabled ? "Off" : "On"));
-
-            // Detach the old listener before changing the state, rows are recycled
-            toggle.setOnCheckedChangeListener(null);
-            toggle.setChecked(!entry.disabled);
-            toggle.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                if (setModEnabled(entry, isChecked)) {
-                    info.setText(formatSize(entry.file.length()) + "  \u00B7  " + (entry.disabled ? "Off" : "On"));
-                    updateTexts();
-                } else {
-                    // Renaming failed, put the switch back without firing the listener again
-                    buttonView.setOnCheckedChangeListener(null);
-                    buttonView.setChecked(!isChecked);
-                }
-            });
-
-            row.setOnClickListener(v -> toggle.toggle());
+            TextView button = row.findViewById(R.id.res_install);
+            button.setText(hit.installing ? "Installing..." : "Install");
+            button.setEnabled(!hit.installing);
+            button.setOnClickListener(v -> install(hit));
             return row;
         }
     }
