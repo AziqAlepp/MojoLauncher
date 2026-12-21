@@ -1,16 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ASTRA: one search result in the download mods page -->
+<!-- ASTRA: one search result in the download page (mod, resource pack or modpack) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/astra_card_bg"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="14dp">
+    android:padding="12dp">
+
+    <ImageView
+        android:id="@+id/res_icon"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:contentDescription="@null"
+        android:scaleType="fitCenter"
+        android:src="@drawable/astra_icon_placeholder" />
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -47,7 +56,17 @@
 
     <TextView
         android:id="@+id/res_install"
-        style="@style/AstraChip"
+        android:layout_width="wrap_content"
+        android:layout_height="36dp"
         android:layout_marginStart="12dp"
-        android:text="Install" />
+        android:background="@drawable/astra_button_bg"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:text="Install"
+        android:textColor="@color/astra_button_text"
+        android:textSize="12sp"
+        android:textStyle="bold" />
 </LinearLayout>
