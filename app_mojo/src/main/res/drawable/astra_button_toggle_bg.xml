@@ -3,19 +3,19 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_checked="true">
         <shape android:shape="rectangle">
-            <solid android:color="#FF4A74FF" />
+            <solid android:color="#FF1BD96A" />
             <corners android:radius="10dp" />
         </shape>
     </item>
     <item android:state_activated="true">
         <shape android:shape="rectangle">
-            <solid android:color="#FF4A74FF" />
+            <solid android:color="#FF1BD96A" />
             <corners android:radius="10dp" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#FF1B2A66" />
+            <solid android:color="#FF2B2E35" />
             <corners android:radius="10dp" />
         </shape>
     </item>

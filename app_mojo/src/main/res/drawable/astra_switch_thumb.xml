@@ -9,7 +9,7 @@
             <solid android:color="#FFFFFFFF" />
             <stroke
                 android:width="3dp"
-                android:color="#FF4A74FF" />
+                android:color="#FF1BD96A" />
         </shape>
     </item>
     <item>
@@ -17,10 +17,10 @@
             <size
                 android:width="24dp"
                 android:height="24dp" />
-            <solid android:color="#FF8FA6D9" />
+            <solid android:color="#FF96A2B0" />
             <stroke
                 android:width="3dp"
-                android:color="#FF1E2A55" />
+                android:color="#FF2B2E35" />
         </shape>
     </item>
 </selector>
