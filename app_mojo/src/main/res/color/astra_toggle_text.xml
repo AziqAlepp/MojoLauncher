@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ASTRA: toggle button text. Dark on green when on, white on gray when off. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true" android:color="@color/on_accent" />
+    <item android:state_activated="true" android:color="@color/on_accent" />
+    <item android:state_enabled="false" android:color="#FF6B7480" />
+    <item android:color="#FFFFFFFF" />
+</selector>

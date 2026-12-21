@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ASTRA: dark text on the green button, gray when the button is disabled -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false" android:color="#FF6B7480" />
+    <item android:color="@color/on_accent" />
+</selector>
