@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ASTRA: launcher shell, landscape only. Top bar with the brand and the account, a rail of
+<!-- ASTRA: launcher shell, landscape only. Top bar with the brand, a rail of
      page buttons on the left and the page itself on the right. -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -23,12 +23,15 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="@id/account_spinner" />
 
+    <!-- ASTRA: hidden, the account card on the home page replaces it. It stays in the layout (invisible, not gone)
+         because it still runs the login flow and keeps the top bar height that the rail below is anchored to. -->
     <com.kdt.mcgui.AccountSpinner
         android:id="@+id/account_spinner"
         android:layout_width="220dp"
         android:layout_height="48dp"
         android:dropDownVerticalOffset="48dp"
         android:dropDownWidth="wrap_content"
+        android:visibility="invisible"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
