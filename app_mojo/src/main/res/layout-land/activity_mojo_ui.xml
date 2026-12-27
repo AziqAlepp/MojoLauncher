@@ -65,6 +65,16 @@
             android:scaleType="center"
             android:src="@drawable/ic_astra_mods" />
 
+        <ImageButton
+            android:id="@+id/rail_logs"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/astra_rail_bg"
+            android:contentDescription="Logs"
+            android:scaleType="center"
+            android:src="@drawable/ic_astra_logs" />
+
         <View
             android:layout_width="match_parent"
             android:layout_height="0dp"

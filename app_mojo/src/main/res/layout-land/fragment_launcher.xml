@@ -156,50 +156,6 @@
                         android:textStyle="bold" />
                 </LinearLayout>
             </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/astra_logs_card"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/astra_card_bg"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:letterSpacing="0.12"
-                    android:paddingStart="4dp"
-                    android:paddingBottom="8dp"
-                    android:text="LATEST LOG"
-                    android:textColor="@color/secondary_text"
-                    android:textSize="11sp" />
-
-                <TextView
-                    android:id="@+id/astra_logs_preview"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:fontFamily="monospace"
-                    android:maxLines="4"
-                    android:textColor="@color/secondary_text"
-                    android:textSize="10sp" />
-
-                <TextView
-                    android:id="@+id/astra_logs_open"
-                    android:layout_width="match_parent"
-                    android:layout_height="44dp"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/astra_button_bg"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:text="Open logs"
-                    android:textColor="@color/astra_button_text"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
         </LinearLayout>
 
         <!-- QUICK ACTIONS (hidden) -->
