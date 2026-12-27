@@ -1,18 +1,33 @@
 package git.artdeell.mojo.prefs.screens;
 
+import android.app.AlertDialog;
 import android.content.Context;
+import android.net.Uri;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
 
 import git.artdeell.mojo.R;
 import git.artdeell.mojo.Tools;
+import git.artdeell.mojo.game.CursorStore;
 import git.artdeell.mojo.prefs.CustomSeekBarPreference;
 import git.artdeell.mojo.prefs.LauncherPreferences;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class LauncherPreferenceControlFragment extends LauncherPreferenceFragment {
     private boolean mGyroAvailable = false;
+
+    // ASTRA: pick an image from the phone and add it to the cursor list
+    private final ActivityResultLauncher<String[]> mCursorPicker = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(), this::onCursorPicked);
     @Override
     public void onCreatePreferences(Bundle b, String str) {
         // Get values
@@ -76,7 +91,90 @@ public class LauncherPreferenceControlFragment extends LauncherPreferenceFragmen
                 CustomSeekBarPreference.class);
         gyroSampleRateSeek.setValue(gyroSampleRate);
         gyroSampleRateSeek.setSuffix(" ms");
+
+        Preference cursorPref = requirePreference("cursorImport");
+        updateCursorSummary(cursorPref);
+        cursorPref.setOnPreferenceClickListener(preference -> {
+            showCursorDialog(preference);
+            return true;
+        });
         computeVisibility();
+    }
+
+    /* ASTRA: custom cursor. There are no presets, only the default arrow and the images the user imported. */
+
+    private String currentCursor() {
+        String name = LauncherPreferences.DEFAULT_PREF.getString("cursorStyle", CursorStore.DEFAULT);
+        if (name == null || name.isEmpty()) return CursorStore.DEFAULT;
+        // A name whose file is gone (or an old preset name) means the default arrow
+        Context context = getContext();
+        if (context != null && !CursorStore.DEFAULT.equals(name) && !CursorStore.file(context, name).isFile()) {
+            return CursorStore.DEFAULT;
+        }
+        return name;
+    }
+
+    private void updateCursorSummary(Preference preference) {
+        String name = currentCursor();
+        preference.setSummary(CursorStore.DEFAULT.equals(name) ? "Default arrow" : name);
+    }
+
+    private void selectCursor(String name) {
+        LauncherPreferences.DEFAULT_PREF.edit().putString("cursorStyle", name).apply();
+        LauncherPreferences.PREF_CURSOR_STYLE = name;
+        Preference preference = findPreference("cursorImport");
+        if (preference != null) updateCursorSummary(preference);
+    }
+
+    private void onCursorPicked(Uri uri) {
+        Context context = getContext();
+        if (uri == null || context == null) return;
+        try {
+            String name = CursorStore.importFrom(context, uri);
+            selectCursor(name);
+            Toast.makeText(context, "Cursor imported: " + name, Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(context, "Could not import the cursor: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void showCursorDialog(Preference preference) {
+        final Context context = getContext();
+        if (context == null) return;
+
+        final List<String> names = new ArrayList<>();
+        names.add(CursorStore.DEFAULT);
+        names.addAll(CursorStore.list(context));
+
+        final String[] labels = new String[names.size()];
+        int checked = 0;
+        String current = currentCursor();
+        for (int i = 0; i < names.size(); i++) {
+            labels[i] = i == 0 ? "Default arrow" : names.get(i);
+            if (names.get(i).equals(current)) checked = i;
+        }
+        final int[] selected = {checked};
+
+        new AlertDialog.Builder(context)
+                .setTitle("Cursor")
+                .setSingleChoiceItems(labels, checked, (dialog, which) -> selected[0] = which)
+                .setPositiveButton("Use", (dialog, which) -> selectCursor(names.get(selected[0])))
+                .setNeutralButton("Import image", (dialog, which) -> mCursorPicker.launch(new String[]{"image/*"}))
+                .setNegativeButton("Delete", (dialog, which) -> {
+                    int index = selected[0];
+                    if (index <= 0) {
+                        Toast.makeText(context, "The default arrow cannot be deleted.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    String name = names.get(index);
+                    CursorStore.delete(context, name);
+                    if (name.equals(currentCursor()) || CursorStore.DEFAULT.equals(currentCursor())) {
+                        selectCursor(CursorStore.DEFAULT);
+                    } else {
+                        updateCursorSummary(preference);
+                    }
+                })
+                .show();
     }
 
     @Override
