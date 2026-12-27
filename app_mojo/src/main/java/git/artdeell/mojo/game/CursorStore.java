@@ -85,9 +85,10 @@ public final class CursorStore {
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw new IOException("This file is not an image");
 
         BitmapFactory.Options options = new BitmapFactory.Options();
-        while (bounds.outWidth / (options.inSampleSize + 1) > MAX_IMPORT_SIZE * 2
-                || bounds.outHeight / (options.inSampleSize + 1) > MAX_IMPORT_SIZE * 2) {
-            options.inSampleSize = Math.max(1, options.inSampleSize) * 2;
+        options.inSampleSize = 1;
+        while (bounds.outWidth / (options.inSampleSize * 2) >= MAX_IMPORT_SIZE * 2
+                || bounds.outHeight / (options.inSampleSize * 2) >= MAX_IMPORT_SIZE * 2) {
+            options.inSampleSize *= 2;
         }
         Bitmap bitmap;
         try (InputStream in = resolver.openInputStream(uri)) {
