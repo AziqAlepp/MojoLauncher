@@ -134,6 +134,14 @@ android {
             signingConfig signingConfigs.publicBuild
             matchingFallbacks += List.of("release")
         }
+
+        // ASTRA: fast build. The same as the release type (not debuggable, native code compiled with
+        // optimizations) but signed with the debug key of this repository, so it needs no secrets.
+        astraRelease {
+            initWith release
+            signingConfig signingConfigs.customDebug
+            matchingFallbacks += List.of("release")
+        }
     }
 
     ndkVersion "29.0.14206865"
