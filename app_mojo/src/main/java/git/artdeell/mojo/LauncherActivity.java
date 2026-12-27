@@ -60,6 +60,8 @@ public class LauncherActivity extends BaseActivity {
     private ImageButton mSettingsButton;
     // ASTRA: rail buttons on the left side of the launcher
     private View mRailHome, mRailMods, mRailLogs;
+    // ASTRA: the launch card that appears when Play is pressed
+    private AstraLaunchOverlay mLaunchOverlay;
     private ProgressLayout mProgressLayout;
     private ProgressServiceKeeper mProgressServiceKeeper;
     private NotificationManager mNotificationManager;
@@ -168,6 +170,10 @@ public class LauncherActivity extends BaseActivity {
         }
         String normalizedVersionId = MoJsonExtras.normalizeVersionId(selectedInstance.versionId);
         JVersionList.Version mcVersion = MoJsonExtras.getListedVersion(normalizedVersionId);
+        // ASTRA: show the launch card right away, before anything is downloaded
+        Tools.runOnUiThread(() -> {
+            if(mLaunchOverlay != null) mLaunchOverlay.show();
+        });
         new MoJsonDownloader().start(
                 this.getAssets(),
                 mcVersion,
@@ -216,6 +222,7 @@ public class LauncherActivity extends BaseActivity {
 
         getWindow().setBackgroundDrawable(null);
         bindViews();
+        mLaunchOverlay = new AstraLaunchOverlay(this);
         mRequestPermissionLauncher = this.registerForActivityResult(
                 new ActivityResultContracts.RequestPermission(),
                 isAllowed -> {
@@ -262,6 +269,8 @@ public class LauncherActivity extends BaseActivity {
     protected void onPause() {
         super.onPause();
         ContextExecutor.clearActivity();
+        // ASTRA: the game window (or another screen) took over, so the card is not needed any more
+        if(mLaunchOverlay != null) mLaunchOverlay.hide();
     }
 
     @Override
@@ -273,6 +282,7 @@ public class LauncherActivity extends BaseActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if(mLaunchOverlay != null) mLaunchOverlay.destroy();
         mProgressLayout.cleanUpObservers();
         ProgressKeeper.removeTaskCountListener(mProgressLayout);
         ProgressKeeper.removeTaskCountListener(mProgressServiceKeeper);
