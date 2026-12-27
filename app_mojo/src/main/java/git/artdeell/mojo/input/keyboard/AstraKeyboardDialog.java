@@ -16,11 +16,13 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import git.artdeell.mojo.CallbackBridge;
+import git.artdeell.mojo.LwjglGlfwKeycode;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -31,9 +33,11 @@ import java.util.Set;
 
 /**
  * ASTRA: on-screen keyboard that sends keys to the game.
- * Two pages (Keyboard / Navigation). In HOLD mode a tap holds a key and the next tap releases it,
- * in TAP mode a tap sends a quick press and release.
- * Key codes are GLFW key codes, the same kind the control buttons send.
+ * Two pages (Keyboard / Navigation). In TAP mode (the default) a tap sends a quick press and release,
+ * in HOLD mode a tap holds a key and the next tap releases it. Shift, Ctrl, Alt and Caps always stay on until
+ * tapped again. Keys are described with GLFW codes here and converted to the Android key codes that the game
+ * input path (the same one the control buttons use) expects. Letters and symbols also send their character,
+ * so they type into chat, signs and anvils.
  */
 public class AstraKeyboardDialog extends Dialog {
     // Astra theme colors
@@ -74,7 +78,7 @@ public class AstraKeyboardDialog extends Dialog {
     private final Set<Integer> mHeld = new HashSet<>();
     private final Map<Integer, Button> mButtons = new HashMap<>();
     private final Map<Integer, Key> mKeys = new HashMap<>();
-    private boolean mHoldMode = true;
+    private boolean mHoldMode = false; // ASTRA: TAP is the default mode
 
     private TextView mSubtitle, mModeButton, mTabKeyboard, mTabNavigation;
     private View mKeyboardPage, mNavigationPage;
@@ -119,7 +123,10 @@ public class AstraKeyboardDialog extends Dialog {
             DisplayMetrics dm = getContext().getResources().getDisplayMetrics();
             int width = (int) Math.min(dm.widthPixels * 0.94f, dp(820));
             window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-            window.setDimAmount(0.35f);
+            window.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            // Touches outside the keyboard go to the game, so a held key can be used while looking around
+            window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         }
     }
 
@@ -330,7 +337,7 @@ public class AstraKeyboardDialog extends Dialog {
         mModeButton.setText(mHoldMode ? "Mode: HOLD" : "Mode: TAP");
         mSubtitle.setText(mHoldMode
                 ? "Tap to hold a key and tap again to release it."
-                : "Tap sends a quick key press.");
+                : "Tap sends a quick key press. Shift, Ctrl, Alt and Caps stay on until tapped again.");
     }
 
     /* Key handling */
@@ -339,16 +346,16 @@ public class AstraKeyboardDialog extends Dialog {
         boolean held = mHeld.contains(key.code);
         if (held) {
             releaseKey(key.code);
-        } else if (mHoldMode) {
+        } else if (mHoldMode || AstraKeyCodes.isSticky(key.code)) {
             pressKey(key.code);
         } else {
-            // Quick press and release
+            // Quick press and release. The game reads keys once per tick, so the press must last a bit.
             sendKey(key.code, true);
             styleKey(button, key, true);
             mHandler.postDelayed(() -> {
                 sendKey(key.code, false);
                 styleKey(button, key, false);
-            }, 60);
+            }, 80);
         }
     }
 
@@ -373,11 +380,25 @@ public class AstraKeyboardDialog extends Dialog {
         for (int code : held) releaseKey(code);
     }
 
-    /** Same call pattern the control buttons use to send a key to the game */
-    private void sendKey(int keycode, boolean isDown) {
-        CallbackBridge.setModifiers(keycode, isDown);
+    /**
+     * Same call pattern the control buttons use to send a key to the game. The code must be an Android
+     * KeyEvent code, so the GLFW code of the key is converted first. A key that types a character sends it too.
+     */
+    private void sendKey(int glfwKey, boolean isDown) {
+        int androidKey = AstraKeyCodes.toAndroid(glfwKey);
+        if (androidKey == android.view.KeyEvent.KEYCODE_UNKNOWN) return;
+
+        CallbackBridge.setModifiers(AstraKeyCodes.modifierKey(androidKey), isDown);
         int modifiers = CallbackBridge.getCurrentMods();
-        PLATFORM.sendKeyEvent(keycode, isDown ? 1 : 0, modifiers);
+
+        char typed = 0;
+        boolean noCharMods = (modifiers & (LwjglGlfwKeycode.GLFW_MOD_CONTROL | LwjglGlfwKeycode.GLFW_MOD_ALT)) != 0;
+        if (isDown && !noCharMods) {
+            typed = AstraKeyCodes.charFor(glfwKey,
+                    (modifiers & LwjglGlfwKeycode.GLFW_MOD_SHIFT) != 0,
+                    (modifiers & LwjglGlfwKeycode.GLFW_MOD_CAPS_LOCK) != 0);
+        }
+        PLATFORM.sendKeyEvent(androidKey, isDown ? 1 : 0, modifiers, typed);
     }
 
     private int dp(float value) {
