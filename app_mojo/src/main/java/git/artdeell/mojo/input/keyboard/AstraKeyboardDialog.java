@@ -13,6 +13,7 @@ import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -33,11 +34,11 @@ import java.util.Set;
 
 /**
  * ASTRA: on-screen keyboard that sends keys to the game.
- * Two pages (Keyboard / Navigation). In TAP mode (the default) a tap sends a quick press and release,
- * in HOLD mode a tap holds a key and the next tap releases it. Shift, Ctrl, Alt and Caps always stay on until
- * tapped again. Keys are described with GLFW codes here and converted to the Android key codes that the game
- * input path (the same one the control buttons use) expects. Letters and symbols also send their character,
- * so they type into chat, signs and anvils.
+ * Two pages (Keys / Navigation). There is no mode switch: a key is down while a finger is on it, so a quick
+ * tap is a tap and a long press is a hold. Several fingers work at once, for example Shift with another key.
+ * Keys are described with GLFW codes here and converted to the Android key codes that the game input path
+ * (the same one the control buttons use) expects. Letters and symbols also send their character, so they type
+ * into chat, signs and anvils. The window sits in the middle of the screen and its keys are 1.4x bigger.
  */
 public class AstraKeyboardDialog extends Dialog {
     // Astra theme colors
@@ -53,6 +54,8 @@ public class AstraKeyboardDialog extends Dialog {
     private static final int TEXT_DIM = 0xFF96A2B0;
 
     private static final int GAP = Integer.MIN_VALUE;
+    // Everything is 1.4x bigger than the first version of this keyboard
+    private static final float SCALE = 1.4f;
     private static final int KEY_HEIGHT_DP = 34;
 
     private static class Key {
@@ -78,9 +81,9 @@ public class AstraKeyboardDialog extends Dialog {
     private final Set<Integer> mHeld = new HashSet<>();
     private final Map<Integer, Button> mButtons = new HashMap<>();
     private final Map<Integer, Key> mKeys = new HashMap<>();
-    private boolean mHoldMode = false; // ASTRA: TAP is the default mode
+    private int mKeyHeight;
 
-    private TextView mSubtitle, mModeButton, mTabKeyboard, mTabNavigation;
+    private TextView mSubtitle, mTabKeyboard, mTabNavigation;
     private View mKeyboardPage, mNavigationPage;
 
     public AstraKeyboardDialog(Context context) {
@@ -94,6 +97,12 @@ public class AstraKeyboardDialog extends Dialog {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        // 1.4x bigger keys, but never taller than the screen allows (six rows plus the header and padding)
+        DisplayMetrics metrics = getContext().getResources().getDisplayMetrics();
+        int wantedKeyHeight = dp(KEY_HEIGHT_DP * SCALE);
+        int roomPerRow = (int) ((metrics.heightPixels * 0.92f - dp(84)) / 6f);
+        mKeyHeight = Math.max(dp(26), Math.min(wantedKeyHeight, roomPerRow));
 
         LinearLayout root = new LinearLayout(getContext());
         root.setOrientation(LinearLayout.VERTICAL);
@@ -121,9 +130,9 @@ public class AstraKeyboardDialog extends Dialog {
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             DisplayMetrics dm = getContext().getResources().getDisplayMetrics();
-            int width = (int) Math.min(dm.widthPixels * 0.94f, dp(820));
+            int width = (int) Math.min(dm.widthPixels * 0.94f, dp(820 * SCALE));
             window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-            window.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            window.setGravity(Gravity.CENTER);
             // Touches outside the keyboard go to the game, so a held key can be used while looking around
             window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
@@ -141,34 +150,27 @@ public class AstraKeyboardDialog extends Dialog {
         titleBlock.setOrientation(LinearLayout.VERTICAL);
 
         TextView title = new TextView(getContext());
-        title.setText("ASTRA // SEND KEYS");
+        title.setText("SEND KEYS");
         title.setTextColor(TEXT);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13 * SCALE);
         title.setLetterSpacing(0.12f);
         titleBlock.addView(title);
 
         mSubtitle = new TextView(getContext());
         mSubtitle.setTextColor(TEXT_DIM);
-        mSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        mSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11 * SCALE);
+        mSubtitle.setText("Tap a key to press it, hold it to keep it down.");
         titleBlock.addView(mSubtitle);
 
         header.addView(titleBlock, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        mTabKeyboard = pill("Keyboard");
+        mTabKeyboard = pill("Keys");
         mTabKeyboard.setOnClickListener(v -> selectPage(true));
         header.addView(mTabKeyboard, pillParams());
 
         mTabNavigation = pill("Navigation");
         mTabNavigation.setOnClickListener(v -> selectPage(false));
         header.addView(mTabNavigation, pillParams());
-
-        mModeButton = pill("");
-        mModeButton.setOnClickListener(v -> {
-            mHoldMode = !mHoldMode;
-            updateModeTexts();
-        });
-        header.addView(mModeButton, pillParams());
-        updateModeTexts();
 
         TextView release = pill("Release");
         release.setOnClickListener(v -> releaseAll());
@@ -259,7 +261,7 @@ public class AstraKeyboardDialog extends Dialog {
         LinearLayout row = new LinearLayout(getContext());
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(KEY_HEIGHT_DP)));
+                ViewGroup.LayoutParams.MATCH_PARENT, mKeyHeight));
         for (Key key : keys) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, key.weight);
             if (key.code == GAP) {
@@ -276,7 +278,7 @@ public class AstraKeyboardDialog extends Dialog {
         Button button = new Button(getContext());
         button.setText(key.label);
         button.setAllCaps(false);
-        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12 * SCALE);
         button.setTextColor(TEXT);
         button.setPadding(0, 0, 0, 0);
         button.setMinHeight(0);
@@ -285,7 +287,20 @@ public class AstraKeyboardDialog extends Dialog {
         button.setMinimumWidth(0);
         button.setStateListAnimator(null);
         styleKey(button, key, false);
-        button.setOnClickListener(v -> onKeyClicked(key, button));
+        // A key is down while a finger is on it: a quick touch is a tap and a long touch is a hold
+        button.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    if (!mHeld.contains(key.code)) pressKey(key.code);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (mHeld.contains(key.code)) releaseKey(key.code);
+                    return true;
+                default:
+                    return true;
+            }
+        });
         mButtons.put(key.code, button);
         mKeys.put(key.code, key);
         return button;
@@ -304,8 +319,8 @@ public class AstraKeyboardDialog extends Dialog {
         TextView view = new TextView(getContext());
         view.setText(text);
         view.setGravity(Gravity.CENTER);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        view.setPadding(dp(12), dp(6), dp(12), dp(6));
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12 * SCALE);
+        view.setPadding(dp(14), dp(7), dp(14), dp(7));
         stylePill(view, false);
         return view;
     }
@@ -333,31 +348,7 @@ public class AstraKeyboardDialog extends Dialog {
         stylePill(mTabNavigation, !keyboard);
     }
 
-    private void updateModeTexts() {
-        mModeButton.setText(mHoldMode ? "Mode: HOLD" : "Mode: TAP");
-        mSubtitle.setText(mHoldMode
-                ? "Tap to hold a key and tap again to release it."
-                : "Tap sends a quick key press. Shift, Ctrl, Alt and Caps stay on until tapped again.");
-    }
-
     /* Key handling */
-
-    private void onKeyClicked(Key key, Button button) {
-        boolean held = mHeld.contains(key.code);
-        if (held) {
-            releaseKey(key.code);
-        } else if (mHoldMode || AstraKeyCodes.isSticky(key.code)) {
-            pressKey(key.code);
-        } else {
-            // Quick press and release. The game reads keys once per tick, so the press must last a bit.
-            sendKey(key.code, true);
-            styleKey(button, key, true);
-            mHandler.postDelayed(() -> {
-                sendKey(key.code, false);
-                styleKey(button, key, false);
-            }, 80);
-        }
-    }
 
     private void pressKey(int code) {
         sendKey(code, true);
