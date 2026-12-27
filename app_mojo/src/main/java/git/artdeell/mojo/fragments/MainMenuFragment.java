@@ -58,7 +58,7 @@ public class MainMenuFragment extends Fragment {
 
     // ASTRA: account card and log preview (landscape layout only, so every use is null-checked)
     private ImageView mAccountHead;
-    private TextView mAccountName, mAccountType, mLogsPreview;
+    private TextView mAccountName, mAccountType;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private String mLastAccountKey;
     private final Runnable mAccountPoll = new Runnable() {
@@ -110,18 +110,12 @@ public class MainMenuFragment extends Fragment {
             return true;
         });
 
-        // ASTRA: account card and logs card
+        // ASTRA: account card (the log page is a button on the rail now)
         mAccountHead = view.findViewById(R.id.astra_account_head);
         mAccountName = view.findViewById(R.id.astra_account_name);
         mAccountType = view.findViewById(R.id.astra_account_type);
-        mLogsPreview = view.findViewById(R.id.astra_logs_preview);
         View accountSwitch = view.findViewById(R.id.astra_account_switch);
-        View logsOpen = view.findViewById(R.id.astra_logs_open);
         if (accountSwitch != null) accountSwitch.setOnClickListener(v -> showAccountDialog());
-        if (logsOpen != null) {
-            logsOpen.setOnClickListener(v ->
-                    Tools.swapFragment(requireActivity(), LogViewerFragment.class, LogViewerFragment.TAG, null));
-        }
     }
 
     /** Offline account, Microsoft account or Ely.by account */
@@ -200,63 +194,12 @@ public class MainMenuFragment extends Fragment {
         });
     }
 
-    /** The last few lines of latestlog.txt, shown on the home page */
-    private void refreshLogsPreview() {
-        if (mLogsPreview == null) return;
-        MojoApplication.sExecutorService.execute(() -> {
-            String text;
-            File file = new File(Tools.DIR_GAME_HOME, "latestlog.txt");
-            if (!file.isFile()) {
-                text = "No log yet. Launch the game first.";
-            } else {
-                ArrayDeque<String> tail = new ArrayDeque<>();
-                try (BufferedReader reader = new BufferedReader(
-                        new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        line = line.replace("\u0003", "").trim();
-                        if (line.isEmpty()) continue;
-                        if (line.length() > 110) line = line.substring(0, 110);
-                        tail.addLast(line);
-                        if (tail.size() > 4) tail.removeFirst();
-                    }
-                } catch (IOException ignored) {
-                }
-                StringBuilder builder = new StringBuilder();
-                for (String line : tail) {
-                    if (builder.length() > 0) builder.append('\n');
-                    builder.append(line);
-                }
-                text = builder.length() == 0 ? "The log is empty." : builder.toString();
-            }
-            final String finalText = text;
-            Tools.runOnUiThread(() -> {
-                if (isAdded() && mLogsPreview != null) mLogsPreview.setText(finalText);
-            });
-        });
-    }
-
-    private void openGameDirectory(Context context) {
-        Instance instance = Instances.loadSelectedInstance();
-        if(instance == null) {
-            Toast.makeText(context, R.string.no_instance, Toast.LENGTH_LONG).show();
-            return;
-        }
-        File gameDirectory = instance.getGameDirectory();
-        if(FileUtils.ensureDirectorySilently(gameDirectory)) {
-            openPath(context, gameDirectory, false);
-        }else {
-            Toast.makeText(context, R.string.gamedir_open_failed, Toast.LENGTH_LONG).show();
-        }
-    }
-
     @Override
     public void onResume() {
         super.onResume();
         ExtraCore.setValue(ExtraConstants.REFRESH_ACCOUNT_SPINNER, true);
-        // ASTRA: keep the account card in step with the account spinner, and show the newest log lines
+        // ASTRA: keep the account card in step with the account spinner
         mHandler.post(mAccountPoll);
-        refreshLogsPreview();
     }
 
     @Override
