@@ -31,6 +31,7 @@ import git.artdeell.mojo.CallbackBridge;
 import static git.artdeell.mojo.input.buttons.BackgroundTint.DEFAULT_TINT_LIST;
 import static git.artdeell.mojo.input.buttons.BackgroundTint.TOGGLE_TINT_LIST;
 import static git.artdeell.mojo.game.platform.Platform.PLATFORM;
+import java.util.ArrayList;
 
 @SuppressLint({"ViewConstructor", "AppCompatCustomView"})
 public class ControlButton extends TextView implements ControlInterface {
@@ -50,6 +51,13 @@ public class ControlButton extends TextView implements ControlInterface {
     // The keycodes that were sent on press, so the release sends the exact same ones
     // even if the grab state changes while the button is held.
     private int[] mPressedKeycodes = null;
+
+    // ASTRA: timed key sequence (see ControlData.hasTiming). Every scheduled step is kept so it can be cancelled.
+    private static final int MIN_PRESS_MS = 40;
+    private final ArrayList<Runnable> mPendingSteps = new ArrayList<>();
+    private final boolean[] mSequenceDown = new boolean[ControlData.MAX_KEYS];
+    private boolean mButtonReleased = true;
+    private long mSequenceId = 0;
 
     public ControlButton(ControlLayout layout, ControlData properties) {
         super(layout.getContext());
@@ -222,6 +230,14 @@ public class ControlButton extends TextView implements ControlInterface {
     public void sendKeyPresses(boolean isDown){
         setActivated(isDown);
 
+        // ASTRA: a button with extra keys or timing uses the timed sender. While the menu cursor uses the second
+        // mapping, the simple sender below is used, like before.
+        boolean menuMapping = !mIsGrabbing && mProperties.useMenuKeycodes && mProperties.menuKeycodes != null;
+        if(!menuMapping && mProperties.hasTiming()) {
+            sendSequence(isDown);
+            return;
+        }
+
         // ASTRA: pick the keycodes for the current state (in-game or menu cursor).
         // On press we choose and remember them, on release we reuse the same set.
         int[] keycodes;
@@ -233,17 +249,99 @@ public class ControlButton extends TextView implements ControlInterface {
         }
 
         for(int keycode : keycodes){
-            if(keycode >= KeyEvent.KEYCODE_UNKNOWN){
-                CallbackBridge.setModifiers(keycode, isDown);
-                int modifiers = CallbackBridge.getCurrentMods();
-                PLATFORM.sendKeyEvent(keycode, isDown ? 1 : 0, modifiers);
-            }else{
-                Log.i("punjabilauncher", "sendSpecialKey("+keycode+","+isDown+")");
-                sendSpecialKey(keycode, isDown);
-            }
+            // An empty slot holds KEYCODE_UNKNOWN. Skipping it saves up to 3 useless calls per press and release.
+            if(keycode == KeyEvent.KEYCODE_UNKNOWN) continue;
+            sendOneKey(keycode, isDown);
         }
 
         if(!isDown) mPressedKeycodes = null;
+    }
+
+    private void sendOneKey(int keycode, boolean isDown){
+        if(keycode >= KeyEvent.KEYCODE_UNKNOWN){
+            CallbackBridge.setModifiers(keycode, isDown);
+            int modifiers = CallbackBridge.getCurrentMods();
+            PLATFORM.sendKeyEvent(keycode, isDown ? 1 : 0, modifiers);
+        }else{
+            sendSpecialKey(keycode, isDown);
+        }
+    }
+
+    /* ASTRA: timed key sequence */
+
+    private void sendSequence(boolean isDown){
+        if(isDown) {
+            // A new press starts clean: let go of anything still down from the last one
+            releaseSequenceNow();
+            mButtonReleased = false;
+            final long id = ++mSequenceId;
+            for(int i = 0; i < ControlData.MAX_KEYS; i++) {
+                final int keycode = mProperties.getKeycodeAt(i);
+                if(keycode == KeyEvent.KEYCODE_UNKNOWN) continue;
+                final int index = i;
+                final int hold = Math.max(0, mProperties.getHoldAt(i));
+                final int delay = Math.max(0, mProperties.getDelayAt(i));
+                if(delay == 0) pressStep(id, index, keycode, hold);
+                else scheduleStep(delay, () -> pressStep(id, index, keycode, hold));
+            }
+        }else{
+            mButtonReleased = true;
+            // Keys without a hold time follow the finger. A key that has not gone down yet will be let go
+            // right after it goes down, so a quick tap still plays the whole sequence.
+            for(int i = 0; i < ControlData.MAX_KEYS; i++) {
+                if(!mSequenceDown[i] || mProperties.getHoldAt(i) > 0) continue;
+                sendOneKey(mProperties.getKeycodeAt(i), false);
+                mSequenceDown[i] = false;
+            }
+        }
+    }
+
+    private void pressStep(long id, int index, int keycode, int hold){
+        if(id != mSequenceId) return;
+        sendOneKey(keycode, true);
+        mSequenceDown[index] = true;
+        if(hold > 0) {
+            scheduleStep(hold, () -> releaseStep(id, index, keycode));
+        }else if(mButtonReleased) {
+            scheduleStep(MIN_PRESS_MS, () -> releaseStep(id, index, keycode));
+        }
+    }
+
+    private void releaseStep(long id, int index, int keycode){
+        if(id != mSequenceId || !mSequenceDown[index]) return;
+        sendOneKey(keycode, false);
+        mSequenceDown[index] = false;
+    }
+
+    private void scheduleStep(long delayMs, Runnable step){
+        Runnable wrapper = new Runnable() {
+            @Override
+            public void run() {
+                mPendingSteps.remove(this);
+                step.run();
+            }
+        };
+        mPendingSteps.add(wrapper);
+        postDelayed(wrapper, delayMs);
+    }
+
+    /** Cancel everything that is waiting and let go of every key of the sequence that is still down */
+    private void releaseSequenceNow(){
+        for(Runnable pending : mPendingSteps) removeCallbacks(pending);
+        mPendingSteps.clear();
+        mSequenceId++;
+        for(int i = 0; i < ControlData.MAX_KEYS; i++) {
+            if(!mSequenceDown[i]) continue;
+            sendOneKey(mProperties.getKeycodeAt(i), false);
+            mSequenceDown[i] = false;
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        // Never leave a key stuck down when the button goes away
+        releaseSequenceNow();
+        super.onDetachedFromWindow();
     }
 
     private void sendSpecialKey(int keycode, boolean isDown){
