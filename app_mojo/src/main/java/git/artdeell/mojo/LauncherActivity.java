@@ -31,6 +31,7 @@ import git.artdeell.mojo.extra.ExtraConstants;
 import git.artdeell.mojo.extra.ExtraCore;
 import git.artdeell.mojo.extra.ExtraListener;
 import git.artdeell.mojo.fragments.AstraSettingsFragment;
+import git.artdeell.mojo.fragments.LogViewerFragment;
 import git.artdeell.mojo.fragments.MainMenuFragment;
 import git.artdeell.mojo.fragments.MicrosoftLoginFragment;
 import git.artdeell.mojo.fragments.ModDownloadFragment;
@@ -58,7 +59,7 @@ public class LauncherActivity extends BaseActivity {
     private FragmentContainerView mFragmentView;
     private ImageButton mSettingsButton;
     // ASTRA: rail buttons on the left side of the launcher
-    private View mRailHome, mRailMods;
+    private View mRailHome, mRailMods, mRailLogs;
     private ProgressLayout mProgressLayout;
     private ProgressServiceKeeper mProgressServiceKeeper;
     private NotificationManager mNotificationManager;
@@ -77,9 +78,11 @@ public class LauncherActivity extends BaseActivity {
     private void updateRailSelection(Fragment f) {
         boolean home = f instanceof MainMenuFragment;
         boolean mods = f instanceof ModManagerFragment || f instanceof ModDownloadFragment;
+        boolean logs = f instanceof LogViewerFragment;
         if(mRailHome != null) mRailHome.setSelected(home);
         if(mRailMods != null) mRailMods.setSelected(mods);
-        mSettingsButton.setSelected(!home && !mods);
+        if(mRailLogs != null) mRailLogs.setSelected(logs);
+        mSettingsButton.setSelected(!home && !mods && !logs);
     }
 
     /* Listener for the back button in settings */
@@ -127,6 +130,15 @@ public class LauncherActivity extends BaseActivity {
         Fragment fragment = manager.findFragmentById(mFragmentView.getId());
         if(fragment instanceof ModManagerFragment) return;
         Tools.swapFragment(this, ModManagerFragment.class, ModManagerFragment.TAG, null);
+    };
+
+    /* Rail: logs button */
+    private final View.OnClickListener mRailLogsListener = v -> {
+        FragmentManager manager = getSupportFragmentManager();
+        if(manager.isStateSaved()) return;
+        Fragment fragment = manager.findFragmentById(mFragmentView.getId());
+        if(fragment instanceof LogViewerFragment) return;
+        Tools.swapFragment(this, LogViewerFragment.class, LogViewerFragment.TAG, null);
     };
 
     private final ExtraListener<Boolean> mLaunchGameListener = (key, value) -> {
@@ -221,6 +233,7 @@ public class LauncherActivity extends BaseActivity {
         mSettingsButton.setOnClickListener(mSettingButtonListener);
         if(mRailHome != null) mRailHome.setOnClickListener(mRailHomeListener);
         if(mRailMods != null) mRailMods.setOnClickListener(mRailModsListener);
+        if(mRailLogs != null) mRailLogs.setOnClickListener(mRailLogsListener);
         ProgressKeeper.addTaskCountListener(mProgressLayout);
         ExtraCore.addExtraListener(ExtraConstants.BACK_PREFERENCE, mBackPreferenceListener);
         ExtraCore.addExtraListener(ExtraConstants.SELECT_AUTH_METHOD, mSelectAuthMethod);
@@ -362,6 +375,7 @@ public class LauncherActivity extends BaseActivity {
         mSettingsButton = findViewById(R.id.setting_button);
         mRailHome = findViewById(R.id.rail_home);
         mRailMods = findViewById(R.id.rail_mods);
+        mRailLogs = findViewById(R.id.rail_logs);
         mProgressLayout = findViewById(R.id.progress_layout);
     }
 }
