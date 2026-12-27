@@ -110,13 +110,10 @@
             android:max="@integer/mouse_speed_seekbar_max"
             app2:seekBarIncrement="@integer/mouse_speed_seekbar_increment"
             app2:showSeekBarValue="true" />
-        <androidx.preference.ListPreference
-            android:key="cursorStyle"
-            android:title="Cursor style"
-            android:entries="@array/astra_cursor_entries"
-            android:entryValues="@array/astra_cursor_values"
-            android:defaultValue="default"
-            app2:useSimpleSummaryProvider="true"
+        <androidx.preference.Preference
+            android:key="cursorImport"
+            android:title="Cursor"
+            android:summary="Default arrow"
             android:icon="@drawable/ic_px_pointer_size" />
         <SwitchPreferenceCompat
             android:key="mouse_start"
