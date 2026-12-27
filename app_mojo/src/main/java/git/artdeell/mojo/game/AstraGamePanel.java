@@ -9,6 +9,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -20,8 +21,8 @@ import git.artdeell.mojo.R;
 import git.artdeell.mojo.prefs.LauncherPreferences;
 
 /**
- * ASTRA: the menu on the right side of the game, in one panel. Two tabs: Menu (actions) and Mouse (sliders and
- * switches). It replaces the plain list of the old drawer.
+ * ASTRA: the menu on the right side of the game, in one panel with tabs: Menu (actions), Mouse, Gesture, Gyro and
+ * Gamepad (sliders and switches). It replaces the plain list of the old drawer.
  */
 public class AstraGamePanel extends LinearLayout {
     public interface Actions {
@@ -49,8 +50,10 @@ public class AstraGamePanel extends LinearLayout {
     private static final int DANGER = 0xFFFF6B6B;
 
     private final Actions mActions;
-    private final TextView[] mTabs = new TextView[2];
-    private final View[] mPages = new View[2];
+    private static final String[] TAB_NAMES = {"Menu", "Mouse", "Gesture", "Gyro", "Gamepad"};
+
+    private final TextView[] mTabs = new TextView[TAB_NAMES.length];
+    private final View[] mPages = new View[TAB_NAMES.length];
 
     public AstraGamePanel(Context context, Actions actions) {
         super(context);
@@ -66,22 +69,28 @@ public class AstraGamePanel extends LinearLayout {
         // Touches on the panel must never reach the game below it
         setClickable(true);
 
+        // The tabs scroll sideways, because there are more of them than fit in the panel
+        HorizontalScrollView tabScroll = new HorizontalScrollView(context);
+        tabScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout tabs = new LinearLayout(context);
         tabs.setOrientation(HORIZONTAL);
-        mTabs[0] = tab("Menu", 0);
-        mTabs[1] = tab("Mouse", 1);
-        LayoutParams first = new LayoutParams(0, dp(40), 1f);
-        LayoutParams second = new LayoutParams(0, dp(40), 1f);
-        second.setMargins(dp(8), 0, 0, 0);
-        tabs.addView(mTabs[0], first);
-        tabs.addView(mTabs[1], second);
-        addView(tabs, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        for (int i = 0; i < TAB_NAMES.length; i++) {
+            mTabs[i] = tab(TAB_NAMES[i], i);
+            mTabs[i].setPadding(dp(16), 0, dp(16), 0);
+            LayoutParams tabParams = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40));
+            if (i > 0) tabParams.setMargins(dp(8), 0, 0, 0);
+            tabs.addView(mTabs[i], tabParams);
+        }
+        tabScroll.addView(tabs);
+        addView(tabScroll, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         FrameLayout content = new FrameLayout(context);
         mPages[0] = scroll(buildMenuPage());
         mPages[1] = scroll(buildMousePage());
-        content.addView(mPages[0]);
-        content.addView(mPages[1]);
+        mPages[2] = scroll(buildGesturePage());
+        mPages[3] = scroll(buildGyroPage());
+        mPages[4] = scroll(buildGamepadPage());
+        for (View page : mPages) content.addView(page);
         LayoutParams contentParams = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         contentParams.setMargins(0, dp(12), 0, 0);
         addView(content, contentParams);
@@ -95,7 +104,7 @@ public class AstraGamePanel extends LinearLayout {
         LinearLayout page = column();
         page.addView(actionRow("Force close", TEXT, mActions::onForceClose));
         page.addView(actionRow("Log output", TEXT, mActions::onLogOutput));
-        page.addView(actionRow("Keyboard (send keys)", TEXT, mActions::onKeyboard));
+        page.addView(actionRow("Send keys", TEXT, mActions::onKeyboard));
         page.addView(actionRow("Quick settings", TEXT, mActions::onQuickSettings));
         page.addView(actionRow("Custom controls", TEXT, mActions::onCustomControls));
         return page;
@@ -108,7 +117,7 @@ public class AstraGamePanel extends LinearLayout {
         page.addView(sliderRow("Mouse size",
                 context.getResources().getInteger(R.integer.mouse_scale_seekbar_min),
                 context.getResources().getInteger(R.integer.mouse_scale_seekbar_max),
-                Math.round(LauncherPreferences.PREF_MOUSESCALE * 100f), v -> {
+                Math.round(LauncherPreferences.PREF_MOUSESCALE * 100f), "%", v -> {
                     LauncherPreferences.PREF_MOUSESCALE = v / 100f;
                     LauncherPreferences.DEFAULT_PREF.edit().putInt("mousescale", v).apply();
                     mActions.onMouseScaleChanged(v / 100f);
@@ -117,21 +126,103 @@ public class AstraGamePanel extends LinearLayout {
         page.addView(sliderRow("Mouse speed",
                 context.getResources().getInteger(R.integer.mouse_speed_seekbar_min),
                 context.getResources().getInteger(R.integer.mouse_speed_seekbar_max),
-                Math.round(LauncherPreferences.PREF_MOUSESPEED * 100f), v -> {
+                Math.round(LauncherPreferences.PREF_MOUSESPEED * 100f), "%", v -> {
                     LauncherPreferences.PREF_MOUSESPEED = v / 100f;
                     LauncherPreferences.DEFAULT_PREF.edit().putInt("mousespeed", v).apply();
                 }));
-
-        page.addView(toggleRow("Gesture controls", !LauncherPreferences.PREF_DISABLE_GESTURES, on -> {
-            LauncherPreferences.PREF_DISABLE_GESTURES = !on;
-            LauncherPreferences.DEFAULT_PREF.edit().putBoolean("disableGestures", !on).apply();
-        }));
 
         page.addView(toggleRow("Disable touch click", LauncherPreferences.PREF_NO_TOUCH_CLICK, on -> {
             LauncherPreferences.PREF_NO_TOUCH_CLICK = on;
             LauncherPreferences.DEFAULT_PREF.edit().putBoolean("disableTouchClick", on).apply();
         }));
         return page;
+    }
+
+    private LinearLayout buildGesturePage() {
+        LinearLayout page = column();
+        Context context = getContext();
+
+        page.addView(toggleRow("Gesture controls", !LauncherPreferences.PREF_DISABLE_GESTURES, on -> {
+            LauncherPreferences.PREF_DISABLE_GESTURES = !on;
+            LauncherPreferences.DEFAULT_PREF.edit().putBoolean("disableGestures", !on).apply();
+        }));
+
+        page.addView(sliderRow("Long press delay",
+                context.getResources().getInteger(R.integer.gesture_delay_seekbar_min),
+                context.getResources().getInteger(R.integer.gesture_delay_seekbar_max),
+                LauncherPreferences.PREF_LONGPRESS_TRIGGER, " ms", v -> {
+                    LauncherPreferences.PREF_LONGPRESS_TRIGGER = v;
+                    LauncherPreferences.DEFAULT_PREF.edit().putInt("timeLongPressTrigger", v).apply();
+                }));
+        return page;
+    }
+
+    private LinearLayout buildGyroPage() {
+        LinearLayout page = column();
+        Context context = getContext();
+
+        page.addView(toggleRow("Gyroscope control", LauncherPreferences.PREF_ENABLE_GYRO, on -> {
+            LauncherPreferences.PREF_ENABLE_GYRO = on;
+            LauncherPreferences.DEFAULT_PREF.edit().putBoolean("enableGyro", on).apply();
+        }));
+
+        page.addView(sliderRow("Gyroscope sensitivity",
+                context.getResources().getInteger(R.integer.gyro_speed_seekbar_min),
+                context.getResources().getInteger(R.integer.gyro_speed_seekbar_max),
+                Math.round(LauncherPreferences.PREF_GYRO_SENSITIVITY * 100f), "%", v -> {
+                    LauncherPreferences.PREF_GYRO_SENSITIVITY = v / 100f;
+                    LauncherPreferences.DEFAULT_PREF.edit().putInt("gyroSensitivity", v).apply();
+                }));
+
+        page.addView(sliderRow("Gyroscope sampling rate",
+                context.getResources().getInteger(R.integer.gyro_rate_seekbar_min),
+                context.getResources().getInteger(R.integer.gyro_rate_seekbar_max),
+                LauncherPreferences.PREF_GYRO_SAMPLE_RATE, " ms", v -> {
+                    LauncherPreferences.PREF_GYRO_SAMPLE_RATE = v;
+                    LauncherPreferences.DEFAULT_PREF.edit().putInt("gyroSampleRate", v).apply();
+                }));
+
+        page.addView(toggleRow("Value smoothing", LauncherPreferences.PREF_GYRO_SMOOTHING, on -> {
+            LauncherPreferences.PREF_GYRO_SMOOTHING = on;
+            LauncherPreferences.DEFAULT_PREF.edit().putBoolean("gyroSmoothing", on).apply();
+        }));
+
+        page.addView(toggleRow("Invert X axis", LauncherPreferences.PREF_GYRO_INVERT_X, on -> {
+            LauncherPreferences.PREF_GYRO_INVERT_X = on;
+            LauncherPreferences.DEFAULT_PREF.edit().putBoolean("gyroInvertX", on).apply();
+        }));
+
+        page.addView(toggleRow("Invert Y axis", LauncherPreferences.PREF_GYRO_INVERT_Y, on -> {
+            LauncherPreferences.PREF_GYRO_INVERT_Y = on;
+            LauncherPreferences.DEFAULT_PREF.edit().putBoolean("gyroInvertY", on).apply();
+        }));
+
+        page.addView(note("Some gyroscope options fully apply after the game is restarted."));
+        return page;
+    }
+
+    private LinearLayout buildGamepadPage() {
+        LinearLayout page = column();
+        Context context = getContext();
+
+        page.addView(sliderRow("Gamepad deadzone",
+                context.getResources().getInteger(R.integer.gamepad_deadzone_seekbar_min),
+                context.getResources().getInteger(R.integer.gamepad_deadzone_seekbar_max),
+                Math.round(LauncherPreferences.PREF_DEADZONE_SCALE * 100f), "%", v -> {
+                    LauncherPreferences.PREF_DEADZONE_SCALE = v / 100f;
+                    LauncherPreferences.DEFAULT_PREF.edit().putInt("gamepad_deadzone_scale", v).apply();
+                }));
+        page.addView(note("A connected gamepad uses this at once."));
+        return page;
+    }
+
+    private TextView note(String text) {
+        TextView view = new TextView(getContext());
+        view.setText(text);
+        view.setTextColor(DIM);
+        view.setTextSize(12);
+        view.setPadding(dp(6), dp(4), dp(6), dp(4));
+        return view;
     }
 
     /* Tabs */
@@ -236,7 +327,7 @@ public class AstraGamePanel extends LinearLayout {
         return row;
     }
 
-    private View sliderRow(String title, int min, int max, int value, IntListener listener) {
+    private View sliderRow(String title, int min, int max, int value, String suffix, IntListener listener) {
         LinearLayout row = new LinearLayout(getContext());
         row.setOrientation(VERTICAL);
         row.setPadding(dp(16), dp(12), dp(16), dp(10));
@@ -257,7 +348,7 @@ public class AstraGamePanel extends LinearLayout {
         row.addView(top, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         int clamped = Math.max(min, Math.min(max, value));
-        valueView.setText(clamped + "%");
+        valueView.setText(clamped + suffix);
 
         SeekBar seekBar = new SeekBar(getContext());
         seekBar.setMax(max - min);
@@ -268,7 +359,7 @@ public class AstraGamePanel extends LinearLayout {
             @Override
             public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
                 int actual = progress + min;
-                valueView.setText(actual + "%");
+                valueView.setText(actual + suffix);
                 if (fromUser) listener.onValue(actual);
             }
 
