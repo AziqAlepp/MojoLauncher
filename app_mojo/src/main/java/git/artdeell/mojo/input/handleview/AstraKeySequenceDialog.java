@@ -15,12 +15,10 @@ import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Spinner;
 import android.widget.TextView;
 
 import git.artdeell.mojo.input.ControlData;
 import git.artdeell.mojo.utils.KeycodeUtils;
-import git.artdeell.mojo.utils.interfaces.SimpleItemSelectedListener;
 
 /**
  * ASTRA: edit the key sequence of one control button. A button can send up to 12 keys. For every key there is a
@@ -132,12 +130,25 @@ public class AstraKeySequenceDialog extends Dialog {
 
         row.addView(label(context, String.valueOf(index + 1), 26, false));
 
-        Spinner spinner = new Spinner(context);
-        spinner.setAdapter(mAdapter);
-        spinner.setSelection(positionOf(mData.getKeycodeAt(index)));
-        spinner.setOnItemSelectedListener((SimpleItemSelectedListener) (parent, view, position, id) ->
-                mData.setKeycodeAt(index, keycodeOf(position)));
-        row.addView(spinner, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        // The key is chosen in the grouped key picker
+        TextView keyView = new TextView(context);
+        keyView.setGravity(Gravity.CENTER_VERTICAL);
+        keyView.setTextColor(TEXT);
+        keyView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        keyView.setPadding(dp(12), 0, dp(12), 0);
+        GradientDrawable keyBackground = new GradientDrawable();
+        keyBackground.setColor(0xFF202328);
+        keyBackground.setCornerRadius(dp(12));
+        keyView.setBackground(keyBackground);
+        keyView.setText(keyLabel(mData.getKeycodeAt(index)));
+        keyView.setOnClickListener(v -> new AstraKeyPickerDialog(getContext(), mAdapter, mSpecialCount,
+                mData.getKeycodeAt(index), keycode -> {
+                    mData.setKeycodeAt(index, keycode);
+                    keyView.setText(keyLabel(keycode));
+                }).show());
+        LinearLayout.LayoutParams keyParams = new LinearLayout.LayoutParams(0, dp(40), 1f);
+        keyParams.setMargins(0, 0, dp(6), 0);
+        row.addView(keyView, keyParams);
 
         row.addView(numberField(context, mData.getDelayAt(index), value -> mData.setDelayAt(index, value)));
         row.addView(numberField(context, mData.getHoldAt(index), value -> mData.setHoldAt(index, value)));
@@ -199,15 +210,12 @@ public class AstraKeySequenceDialog extends Dialog {
         return view;
     }
 
-    /** Same index to key code conversion as the four spinners of the button editor */
-    private int positionOf(int keycode) {
-        if (keycode < 0) return keycode + mSpecialCount;
-        return KeycodeUtils.getIndexByValue(keycode) + mSpecialCount;
-    }
-
-    private int keycodeOf(int position) {
-        if (position < mSpecialCount) return position - mSpecialCount;
-        return KeycodeUtils.getValueByIndex(position - mSpecialCount);
+    /** The readable name of a key code, "None" for an empty slot. Same index conversion as the button editor. */
+    private String keyLabel(int keycode) {
+        if (keycode == 0) return "None";
+        int position = keycode < 0 ? keycode + mSpecialCount : KeycodeUtils.getIndexByValue(keycode) + mSpecialCount;
+        String name = position >= 0 && position < mAdapter.getCount() ? mAdapter.getItem(position) : null;
+        return name == null ? String.valueOf(keycode) : AstraKeyPickerDialog.labelFor(name, keycode);
     }
 
     private int dp(float value) {

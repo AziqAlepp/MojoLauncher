@@ -98,6 +98,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     // ASTRA: the drawer holds the new menu panel, and the old list only for the control editor
     private FrameLayout navContainer;
     private AstraGamePanel mAstraPanel;
+    private AstraEditorPanel mAstraEditorPanel;
     private View mDrawerPullButton;
     private GyroControl mGyroControl = null;
     private ControlLayout mControlLayout;
@@ -313,6 +314,13 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             int margin = (int) (8 * getResources().getDisplayMetrics().density);
             panelParams.setMargins(margin, margin, margin, margin);
             navContainer.addView(mAstraPanel, panelParams);
+
+            // ASTRA: the menu of the control map editor, with the same look as the panel above
+            mAstraEditorPanel = new AstraEditorPanel(this, getResources().getStringArray(R.array.menu_customcontrol), position -> {
+                if(ingameControlsEditorListener != null) ingameControlsEditorListener.onItemClick(null, null, position, position);
+            });
+            mAstraEditorPanel.setVisibility(View.GONE);
+            navContainer.addView(mAstraEditorPanel, new FrameLayout.LayoutParams(panelParams));
             drawerLayout.closeDrawers();
 
             launcherGLView.setSurfaceReadyListener(() -> {
@@ -374,9 +382,6 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         mDrawerPullButton = findViewById(R.id.drawer_button);
         mHotbarView = findViewById(R.id.hotbar_view);
         mLoadingScreen = findViewById(R.id.main_loading_screen);
-        // ASTRA: the Cancel button of the loading card closes the game
-        View loadingCancel = findViewById(R.id.astra_loading_cancel);
-        if(loadingCancel != null) loadingCancel.setOnClickListener(v -> dialogForceClose(GameActivity.this));
     }
 
     @Override
@@ -484,9 +489,10 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         mControlLayout.setModifiable(true);
         navDrawer.setAdapter(ingameControlsEditorArrayAdapter);
         navDrawer.setOnItemClickListener(ingameControlsEditorListener);
-        // ASTRA: the editor uses the old list, so hide the new panel while editing
-        navDrawer.setVisibility(View.VISIBLE);
+        // ASTRA: the editor has its own panel, so hide the game panel while editing
+        navDrawer.setVisibility(View.GONE);
         if(mAstraPanel != null) mAstraPanel.setVisibility(View.GONE);
+        if(mAstraEditorPanel != null) mAstraEditorPanel.setVisibility(View.VISIBLE);
         mDrawerPullButton.setVisibility(View.VISIBLE);
         isInEditor = true;
     }
@@ -612,6 +618,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         navDrawer.setOnItemClickListener(gameActionClickListener);
         // ASTRA: back to the new panel
         navDrawer.setVisibility(View.GONE);
+        if(mAstraEditorPanel != null) mAstraEditorPanel.setVisibility(View.GONE);
         if(mAstraPanel != null) mAstraPanel.setVisibility(View.VISIBLE);
         isInEditor = false;
     }

@@ -66,140 +66,43 @@
 
 		</git.artdeell.mojo.input.ControlLayout>
 
-		<!-- ASTRA: loading card with the launch steps. The ids of the old loading screen are kept. -->
 		<FrameLayout
 			android:id="@+id/main_loading_screen"
 			android:layout_width="match_parent"
 			android:layout_height="match_parent"
-			android:background="#E616181C"
-			android:clickable="true"
-			android:visibility="visible">
+			android:background="#BB000000"
+			android:visibility="visible"
+			>
 
 			<LinearLayout
-				android:layout_width="380dp"
+				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
+				android:layout_marginBottom="16dp"
 				android:layout_gravity="center"
-				android:background="@drawable/astra_card_bg"
-				android:orientation="vertical"
-				android:padding="20dp">
+				android:gravity="center"
+				android:orientation="vertical">
 
-				<TextView
-					android:layout_width="match_parent"
-					android:layout_height="wrap_content"
-					android:gravity="center"
-					android:text="Launch"
-					android:textColor="@color/primary_text"
-					android:textSize="20sp"
-					android:textStyle="bold" />
+				<ProgressBar
+					android:id="@+id/main_loading_screen_progress"
+					android:layout_width="24dp"
+					android:layout_height="24dp"
+					android:indeterminate="true" />
 
 				<TextView
 					android:id="@+id/main_loading_screen_text"
-					android:layout_width="match_parent"
+					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
-					android:layout_marginTop="2dp"
-					android:gravity="center"
 					android:text="@string/loading_screen_title"
-					android:textColor="@color/secondary_text"
-					android:textSize="12sp" />
-
-				<LinearLayout
-					android:layout_width="match_parent"
-					android:layout_height="wrap_content"
-					android:layout_marginTop="18dp"
-					android:gravity="center_vertical"
-					android:orientation="horizontal">
-
-					<ImageView
-						android:layout_width="22dp"
-						android:layout_height="22dp"
-						android:contentDescription="@null"
-						android:src="@drawable/ic_astra_check" />
-
-					<TextView
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:layout_marginStart="12dp"
-						android:text="Java runtime ready"
-						android:textColor="@color/primary_text"
-						android:textSize="15sp" />
-				</LinearLayout>
-
-				<LinearLayout
-					android:layout_width="match_parent"
-					android:layout_height="wrap_content"
-					android:layout_marginTop="14dp"
-					android:gravity="center_vertical"
-					android:orientation="horizontal">
-
-					<ProgressBar
-						android:id="@+id/main_loading_screen_progress"
-						android:layout_width="22dp"
-						android:layout_height="22dp"
-						android:indeterminate="true"
-						android:indeterminateTint="#FF1BD96A" />
-
-					<TextView
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:layout_marginStart="12dp"
-						android:text="Loading Minecraft and mods"
-						android:textColor="@color/primary_text"
-						android:textSize="15sp" />
-				</LinearLayout>
-
-				<ProgressBar
-					style="?android:attr/progressBarStyleHorizontal"
-					android:layout_width="match_parent"
-					android:layout_height="4dp"
-					android:layout_marginTop="8dp"
-					android:indeterminate="true"
-					android:indeterminateTint="#FF1BD96A" />
-
-				<LinearLayout
-					android:layout_width="match_parent"
-					android:layout_height="wrap_content"
-					android:layout_marginTop="14dp"
-					android:gravity="center_vertical"
-					android:orientation="horizontal">
-
-					<ImageView
-						android:layout_width="22dp"
-						android:layout_height="22dp"
-						android:contentDescription="@null"
-						android:src="@drawable/ic_astra_clock" />
-
-					<TextView
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:layout_marginStart="12dp"
-						android:text="Opening the game window"
-						android:textColor="@color/secondary_text"
-						android:textSize="15sp" />
-				</LinearLayout>
+					android:textColor="@android:color/white"
+					android:textSize="16sp" />
 
 				<TextView
 					android:id="@+id/main_loading_screen_warning"
-					android:layout_width="match_parent"
+					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
-					android:layout_marginTop="16dp"
-					android:gravity="center"
 					android:text="@string/loading_screen_warning"
-					android:textColor="@color/secondary_text"
-					android:textSize="11sp" />
-
-				<TextView
-					android:id="@+id/astra_loading_cancel"
-					android:layout_width="match_parent"
-					android:layout_height="44dp"
-					android:layout_marginTop="14dp"
-					android:background="@drawable/astra_button_bg"
-					android:clickable="true"
-					android:focusable="true"
-					android:gravity="center"
-					android:text="Cancel"
-					android:textColor="@color/astra_button_text"
-					android:textSize="14sp"
-					android:textStyle="bold" />
+					android:textColor="@android:color/darker_gray"
+					android:textSize="12sp" />
 			</LinearLayout>
 		</FrameLayout>
 

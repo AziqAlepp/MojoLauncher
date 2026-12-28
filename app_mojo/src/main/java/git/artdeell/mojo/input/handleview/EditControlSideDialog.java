@@ -295,6 +295,20 @@ public class EditControlSideDialog extends SideDialogView {
 
     /* ASTRA: multi-function button helpers */
 
+    /** ASTRA: open the grouped key picker for one of the mapping spinners */
+    private void showKeyPicker(Spinner target) {
+        if (mAdapter == null || mSpecialArray == null) {
+            target.performClick();
+            return;
+        }
+        int position = Math.max(0, target.getSelectedItemPosition());
+        int current = position < mSpecialArray.size()
+                ? position - mSpecialArray.size()
+                : KeycodeUtils.getValueByIndex(position - mSpecialArray.size());
+        new AstraKeyPickerDialog(mDialogContent.getContext(), mAdapter, mSpecialArray.size(), current,
+                keycode -> selectKeycode(target, keycode)).show();
+    }
+
     /** ASTRA: open the editor for the key sequence of the button that is being edited */
     private void openSequenceDialog() {
         if (mCurrentlyEditedButton == null || mAdapter == null || mSpecialArray == null) return;
@@ -577,7 +591,9 @@ public class EditControlSideDialog extends SideDialogView {
 
         for (int i = 0; i < mKeycodeSpinners.length; ++i) {
             int finalI = i;
-            mKeycodeTextviews[i].setOnClickListener(v -> mKeycodeSpinners[finalI].performClick());
+            // ASTRA: a grouped key picker instead of the long dropdown. The pick goes through the spinner,
+            // so the listener below still saves it.
+            mKeycodeTextviews[i].setOnClickListener(v -> showKeyPicker(mKeycodeSpinners[finalI]));
 
             mKeycodeSpinners[i].setOnItemSelectedListener((SimpleItemSelectedListener) (parent, view, position, id) -> {
                 // Side note, spinner listeners are fired later than all the other ones.
@@ -595,7 +611,7 @@ public class EditControlSideDialog extends SideDialogView {
         // Nothing is written while menuKeycodes does not exist yet (switch never turned on).
         for (int i = 0; i < mMenuKeycodeSpinners.length; ++i) {
             int finalI = i;
-            mMenuKeycodeTextviews[i].setOnClickListener(v -> mMenuKeycodeSpinners[finalI].performClick());
+            mMenuKeycodeTextviews[i].setOnClickListener(v -> showKeyPicker(mMenuKeycodeSpinners[finalI]));
 
             mMenuKeycodeSpinners[i].setOnItemSelectedListener((SimpleItemSelectedListener) (parent, view, position, id) -> {
                 int[] menuKeycodes = mCurrentlyEditedButton.getProperties().menuKeycodes;
