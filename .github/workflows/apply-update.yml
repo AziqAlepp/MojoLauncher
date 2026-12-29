@@ -1,0 +1,46 @@
+name: Apply Astra update
+
+on:
+  push:
+    paths:
+      - 'astra_update*.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply the update zips
+        id: apply
+        run: |
+          shopt -s nullglob
+          mapfile -t zips < <(ls astra_update*.zip 2>/dev/null | sort -V)
+          if [ ${#zips[@]} -eq 0 ]; then
+            echo "No update zip found."
+            echo "applied=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for z in "${zips[@]}"; do
+            echo "Applying $z"
+            # Workflow files cannot be changed by this workflow, so they are skipped
+            unzip -oq "$z" -x '.github/*' -d .
+            git rm -q -f "$z"
+          done
+          git config user.name "astra-updater"
+          git config user.email "astra-updater@users.noreply.github.com"
+          git add -A
+          git commit -m "Apply ${zips[*]}"
+          git push
+          echo "applied=true" >> "$GITHUB_OUTPUT"
+
+      - name: Start the build
+        if: steps.apply.outputs.applied == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run android.yml --ref "${{ github.ref_name }}"
