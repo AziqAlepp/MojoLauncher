@@ -4,6 +4,7 @@ on:
   push:
     paths-ignore:
       - '**.md'
+      - 'astra_update*.zip'
   workflow_dispatch:
 
 concurrency:
