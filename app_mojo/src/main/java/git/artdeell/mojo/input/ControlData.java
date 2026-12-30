@@ -74,15 +74,6 @@ public class ControlData {
     public boolean useMenuKeycodes;
     public int[] menuKeycodes;  //Should store up to 4 keys
 
-    // ASTRA: key sequence. A button can send up to 12 keys. The first 4 are keycodes[0..3] and the other 8 are
-    // extraKeycodes[0..7]. For every key (0..11), keyDelays is the time in ms after the button is pressed
-    // before that key goes down, and keyHolds is how long it stays down in ms (0 = until the button is released).
-    // Old control maps have none of these (null), so they keep working exactly as before.
-    public static final int MAX_KEYS = 12;
-    public int[] extraKeycodes;
-    public int[] keyDelays;
-    public int[] keyHolds;
-
     public ControlData() {
         this("button");
     }
@@ -171,9 +162,6 @@ public class ControlData {
         // ASTRA: copy the multi-function fields too
         this.useMenuKeycodes = controlData.useMenuKeycodes;
         this.menuKeycodes = controlData.menuKeycodes != null ? controlData.menuKeycodes.clone() : null;
-        this.extraKeycodes = controlData.extraKeycodes != null ? controlData.extraKeycodes.clone() : null;
-        this.keyDelays = controlData.keyDelays != null ? controlData.keyDelays.clone() : null;
-        this.keyHolds = controlData.keyHolds != null ? controlData.keyHolds.clone() : null;
     }
 
     public static ControlData[] getSpecialButtons() {
@@ -298,74 +286,6 @@ public class ControlData {
             return menuKeycodes;
         }
         return keycodes;
-    }
-
-    /** ASTRA: key number 0..11 of the sequence (KEYCODE_UNKNOWN when the slot is empty) */
-    public int getKeycodeAt(int index) {
-        if (index < 4) {
-            return keycodes != null && index < keycodes.length ? keycodes[index] : KeyEvent.KEYCODE_UNKNOWN;
-        }
-        int extra = index - 4;
-        return extraKeycodes != null && extra < extraKeycodes.length ? extraKeycodes[extra] : KeyEvent.KEYCODE_UNKNOWN;
-    }
-
-    public void setKeycodeAt(int index, int keycode) {
-        if (index < 4) {
-            if (keycodes != null && index < keycodes.length) keycodes[index] = keycode;
-            return;
-        }
-        ensureSequenceArrays();
-        extraKeycodes[index - 4] = keycode;
-    }
-
-    public int getDelayAt(int index) {
-        return keyDelays != null && index < keyDelays.length ? keyDelays[index] : 0;
-    }
-
-    public int getHoldAt(int index) {
-        return keyHolds != null && index < keyHolds.length ? keyHolds[index] : 0;
-    }
-
-    public void setDelayAt(int index, int milliseconds) {
-        ensureSequenceArrays();
-        keyDelays[index] = Math.max(0, milliseconds);
-    }
-
-    public void setHoldAt(int index, int milliseconds) {
-        ensureSequenceArrays();
-        keyHolds[index] = Math.max(0, milliseconds);
-    }
-
-    /** Make sure the sequence arrays exist with the full number of slots, so the editor can write into any slot */
-    public void ensureSequenceArrays() {
-        if (extraKeycodes == null || extraKeycodes.length != MAX_KEYS - 4) {
-            int[] fresh = new int[MAX_KEYS - 4];
-            if (extraKeycodes != null) System.arraycopy(extraKeycodes, 0, fresh, 0, Math.min(extraKeycodes.length, fresh.length));
-            extraKeycodes = fresh;
-        }
-        if (keyDelays == null || keyDelays.length != MAX_KEYS) {
-            int[] fresh = new int[MAX_KEYS];
-            if (keyDelays != null) System.arraycopy(keyDelays, 0, fresh, 0, Math.min(keyDelays.length, fresh.length));
-            keyDelays = fresh;
-        }
-        if (keyHolds == null || keyHolds.length != MAX_KEYS) {
-            int[] fresh = new int[MAX_KEYS];
-            if (keyHolds != null) System.arraycopy(keyHolds, 0, fresh, 0, Math.min(keyHolds.length, fresh.length));
-            keyHolds = fresh;
-        }
-    }
-
-    /**
-     * ASTRA: true when this button needs the timed sender: it has keys beyond the first 4, or a key with a
-     * delay or a hold time. Plain buttons (all old control maps) use the simple sender.
-     */
-    public boolean hasTiming() {
-        if (extraKeycodes == null && keyDelays == null && keyHolds == null) return false;
-        for (int i = 0; i < MAX_KEYS; i++) {
-            if (getKeycodeAt(i) == KeyEvent.KEYCODE_UNKNOWN) continue;
-            if (i >= 4 || getDelayAt(i) > 0 || getHoldAt(i) > 0) return true;
-        }
-        return false;
     }
 
     /**

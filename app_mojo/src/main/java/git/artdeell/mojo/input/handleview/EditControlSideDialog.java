@@ -309,18 +309,6 @@ public class EditControlSideDialog extends SideDialogView {
                 keycode -> selectKeycode(target, keycode)).show();
     }
 
-    /** ASTRA: open the editor for the key sequence of the button that is being edited */
-    private void openSequenceDialog() {
-        if (mCurrentlyEditedButton == null || mAdapter == null || mSpecialArray == null) return;
-        final ControlData data = mCurrentlyEditedButton.getProperties();
-        new AstraKeySequenceDialog(mDialogContent.getContext(), data, mAdapter, mSpecialArray.size(), () -> {
-            // The first four keys can also be changed in the dialog, so show them in the four spinners again
-            for (int i = 0; i < mKeycodeSpinners.length && i < data.keycodes.length; i++) {
-                selectKeycode(mKeycodeSpinners[i], data.keycodes[i]);
-            }
-        }).show();
-    }
-
     /** Select the spinner entry matching a keycode (special buttons are negative values) */
     private void selectKeycode(Spinner spinner, int keycode) {
         if (keycode < 0) {
@@ -458,9 +446,6 @@ public class EditControlSideDialog extends SideDialogView {
 
         //Decorative stuff
         mMappingTextView = mDialogContent.findViewById(R.id.editMapping_textView);
-        // ASTRA: tap the "Mapping" label to open the key sequence editor (up to 12 keys with timing)
-        mMappingTextView.setText("Mapping  (tap here for 12 keys and timing)");
-        mMappingTextView.setOnClickListener(v -> openSequenceDialog());
         mOrientationTextView = mDialogContent.findViewById(R.id.editOrientation_textView);
         mNameTextView = mDialogContent.findViewById(R.id.editName_textView);
         mCornerRadiusTextView = mDialogContent.findViewById(R.id.editCornerRadius_textView);
