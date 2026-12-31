@@ -109,15 +109,60 @@ public class AstraKeyPickerDialog extends Dialog {
         }
         String clean = name.replace("KEYCODE_", "").replace("SPECIAL_", "");
         if (clean.equals("UNKNOWN")) return "None";
-        if (clean.equals("BACK")) return "Escape (Back)";
-        if (clean.length() <= 3) return clean;
-        StringBuilder builder = new StringBuilder();
-        for (String word : clean.split("_")) {
-            if (word.isEmpty()) continue;
-            if (builder.length() > 0) builder.append(' ');
-            builder.append(word.substring(0, 1).toUpperCase(Locale.ROOT)).append(word.substring(1).toLowerCase(Locale.ROOT));
+
+        // Symbol keys show the symbol itself next to the name, so they are easy to recognize
+        switch (clean) {
+            case "COMMA": return ", Comma";
+            case "PERIOD": return ". Period";
+            case "SLASH": return "/ Slash";
+            case "BACKSLASH": return "\\ Backslash";
+            case "MINUS": return "- Minus";
+            case "EQUALS": return "= Equals";
+            case "SEMICOLON": return "; Semicolon";
+            case "APOSTROPHE": return "' Apostrophe";
+            case "GRAVE": return "` Grave";
+            case "LEFT_BRACKET": return "[ Left bracket";
+            case "RIGHT_BRACKET": return "] Right bracket";
+            case "AT": return "@ At";
+            case "PLUS": return "+ Plus";
+            case "POUND": return "# Pound";
+            case "STAR": return "* Star";
+            case "NUMPAD_DIVIDE": return "Num /";
+            case "NUMPAD_MULTIPLY": return "Num *";
+            case "NUMPAD_SUBTRACT": return "Num -";
+            case "NUMPAD_ADD": return "Num +";
+            case "NUMPAD_DOT": return "Num .";
+            case "NUMPAD_COMMA": return "Num ,";
+            case "NUMPAD_EQUALS": return "Num =";
+            case "NUMPAD_ENTER": return "Num Enter";
+            case "DPAD_UP": return "\u2191 Up";
+            case "DPAD_DOWN": return "\u2193 Down";
+            case "DPAD_LEFT": return "\u2190 Left";
+            case "DPAD_RIGHT": return "\u2192 Right";
+            case "DPAD_CENTER": return "Center";
+            case "DEL": return "Backspace";
+            case "FORWARD_DEL": return "Delete";
+            case "MOVE_HOME": return "Home";
+            case "MOVE_END": return "End";
+            case "BACK": return "Escape (Back)";
+            default: break;
         }
-        return builder.toString();
+        if (clean.startsWith("NUMPAD_") && clean.length() == 8) return "Num " + clean.charAt(7);
+
+        String label;
+        if (clean.length() <= 3) {
+            label = clean;
+        } else {
+            StringBuilder builder = new StringBuilder();
+            for (String word : clean.split("_")) {
+                if (word.isEmpty()) continue;
+                if (builder.length() > 0) builder.append(' ');
+                builder.append(word.substring(0, 1).toUpperCase(Locale.ROOT)).append(word.substring(1).toLowerCase(Locale.ROOT));
+            }
+            label = builder.toString();
+        }
+        // A key must never show up without a label
+        return label.trim().isEmpty() ? String.valueOf(keycode) : label;
     }
 
     private static int categoryOf(String name, int keycode) {
