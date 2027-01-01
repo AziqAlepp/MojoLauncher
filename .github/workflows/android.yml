@@ -6,6 +6,15 @@ on:
       - '**.md'
       - 'astra_update*.zip'
   workflow_dispatch:
+    inputs:
+      ltw_mode:
+        description: 'Which LTW build to use'
+        required: false
+        default: 'oct26'
+        type: choice
+        options:
+          - oct26
+          - latest
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -32,7 +41,25 @@ jobs:
         with:
           submodules: true
 
-      - name: Get LTW
+      - name: Get LTW (build of 26 Oct 2026)
+        id: oldltw
+        if: ${{ (inputs.ltw_mode || 'oct26') == 'oct26' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p app_mojo/libs
+          id=$(gh api "repos/MojoLauncher/LTW/actions/workflows/android.yml/runs?status=success&created=2026-10-20..2026-10-27&per_page=100" \
+            --jq '[.workflow_runs[] | select(.created_at <= "2026-10-26T06:01:00Z")] | sort_by(.created_at) | last | .id // empty')
+          echo "LTW run: $id"
+          test -n "$id"
+          gh run download "$id" --repo MojoLauncher/LTW --name output-aar --dir app_mojo/libs
+          ls -l app_mojo/libs
+          echo "found=true" >> "$GITHUB_OUTPUT"
+
+      - name: Get LTW (latest)
+        if: ${{ steps.oldltw.outputs.found != 'true' }}
         uses: dawidd6/action-download-artifact@v6
         continue-on-error: true
         with:
@@ -42,8 +69,26 @@ jobs:
           name: output-aar
           path: app_mojo/libs
 
+      - name: Match the renderer setup to the old LTW
+        if: ${{ steps.oldltw.outputs.found == 'true' }}
+        run: |
+          python3 - <<'PY'
+          import pathlib, sys
+          p = next(pathlib.Path("app_mojo/src").rglob("GLESRenderSpec.java"))
+          s = p.read_text(encoding="utf-8")
+          start = s.index("class LTWRenderSpec")
+          old = "return NO_OVERRIDE;"
+          i = s.find(old, start)
+          if i == -1:
+              print("nothing to patch")
+              sys.exit(0)
+          s = s[:i] + "return 3;" + s[i+len(old):]
+          p.write_text(s, encoding="utf-8")
+          print("LTW now forces OpenGL ES 3, like the Mojo build of 28 Oct")
+          PY
+
       - name: Get Mesa
-        uses: dawidd6/action-download-artifact@v6  
+        uses: dawidd6/action-download-artifact@v6
         continue-on-error: true
         with:
           github_token: ${{ secrets.MESA_ACTIONS }}
