@@ -116,6 +116,16 @@ public class MainMenuFragment extends Fragment {
         mAccountType = view.findViewById(R.id.astra_account_type);
         View accountSwitch = view.findViewById(R.id.astra_account_switch);
         if (accountSwitch != null) accountSwitch.setOnClickListener(v -> showAccountDialog());
+
+        // ASTRA: three of the six hidden buttons, as chips under the account card
+        View astraOpenDir = view.findViewById(R.id.astra_open_dir);
+        if (astraOpenDir != null) astraOpenDir.setOnClickListener(v -> openGameDirectory(v.getContext()));
+        View astraRunJar = view.findViewById(R.id.astra_run_jar);
+        if (astraRunJar != null) astraRunJar.setOnClickListener(v -> runInstallerWithConfirmation());
+        View astraControls = view.findViewById(R.id.astra_open_controls);
+        if (astraControls != null) {
+            astraControls.setOnClickListener(v -> startActivity(new Intent(requireContext(), CustomControlsActivity.class)));
+        }
     }
 
     /** Offline account, Microsoft account or Ely.by account */

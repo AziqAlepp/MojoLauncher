@@ -99,6 +99,20 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     private FrameLayout navContainer;
     private AstraGamePanel mAstraPanel;
     private AstraEditorPanel mAstraEditorPanel;
+
+    // ASTRA: memory readout in the top right corner, switched on in the menu
+    private android.widget.TextView mMemoryView;
+    private final android.os.Handler mMemoryHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable mMemoryTick = new Runnable() {
+        @Override
+        public void run() {
+            if(mMemoryView == null || mMemoryView.getVisibility() != View.VISIBLE) return;
+            android.os.Debug.MemoryInfo info = new android.os.Debug.MemoryInfo();
+            android.os.Debug.getMemoryInfo(info);
+            mMemoryView.setText("RAM " + (info.getTotalPss() / 1024) + " MB");
+            mMemoryHandler.postDelayed(this, 1000);
+        }
+    };
     private View mDrawerPullButton;
     private GyroControl mGyroControl = null;
     private ControlLayout mControlLayout;
@@ -308,6 +322,11 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                     launcherGLView.mCursorView.setCursorScale(scale);
                     launcherGLView.mCursorView.invalidate();
                 }
+
+                @Override
+                public void onMemoryDisplayChanged(boolean enabled) {
+                    setMemoryDisplay(enabled);
+                }
             });
             FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -321,6 +340,25 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             });
             mAstraEditorPanel.setVisibility(View.GONE);
             navContainer.addView(mAstraEditorPanel, new FrameLayout.LayoutParams(panelParams));
+
+            // ASTRA: the memory readout. It stays hidden until it is switched on in the menu.
+            mMemoryView = new android.widget.TextView(this);
+            mMemoryView.setTextColor(0xFFFFFFFF);
+            mMemoryView.setTextSize(11);
+            int pad = (int) (6 * getResources().getDisplayMetrics().density);
+            mMemoryView.setPadding(pad * 2, pad, pad * 2, pad);
+            android.graphics.drawable.GradientDrawable memoryBackground = new android.graphics.drawable.GradientDrawable();
+            memoryBackground.setColor(0x99000000);
+            memoryBackground.setCornerRadius(pad * 2);
+            mMemoryView.setBackground(memoryBackground);
+            mMemoryView.setClickable(false);
+            mMemoryView.setFocusable(false);
+            FrameLayout.LayoutParams memoryParams = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    android.view.Gravity.TOP | android.view.Gravity.END);
+            memoryParams.setMargins(0, pad * 2, pad * 2, 0);
+            ((ViewGroup) findViewById(android.R.id.content)).addView(mMemoryView, memoryParams);
+            setMemoryDisplay(LauncherPreferences.DEFAULT_PREF.getBoolean("astraMemoryDisplay", false));
             drawerLayout.closeDrawers();
 
             launcherGLView.setSurfaceReadyListener(() -> {
@@ -483,6 +521,14 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     }
 
     boolean isInEditor;
+    /** ASTRA: show or hide the memory readout and start or stop its one second update */
+    private void setMemoryDisplay(boolean enabled) {
+        if(mMemoryView == null) return;
+        mMemoryView.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        mMemoryHandler.removeCallbacks(mMemoryTick);
+        if(enabled) mMemoryHandler.post(mMemoryTick);
+    }
+
     private void openCustomControls() {
         if(ingameControlsEditorListener == null || ingameControlsEditorArrayAdapter == null) return;
 

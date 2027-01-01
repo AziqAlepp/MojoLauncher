@@ -156,6 +156,38 @@
                         android:textStyle="bold" />
                 </LinearLayout>
             </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/astra_open_dir"
+                    style="@style/AstraChip"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="0dp"
+                    android:layout_weight="1"
+                    android:text="Game folder" />
+
+                <TextView
+                    android:id="@+id/astra_run_jar"
+                    style="@style/AstraChip"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:text="Run .jar" />
+
+                <TextView
+                    android:id="@+id/astra_open_controls"
+                    style="@style/AstraChip"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:text="Controls" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- QUICK ACTIONS (hidden) -->

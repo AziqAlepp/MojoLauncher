@@ -37,6 +37,8 @@ public class AstraGamePanel extends LinearLayout {
         void onCustomControls();
 
         void onMouseScaleChanged(float scale);
+
+        void onMemoryDisplayChanged(boolean enabled);
     }
 
     private static final int BG = 0xF216181C;
@@ -95,7 +97,13 @@ public class AstraGamePanel extends LinearLayout {
         contentParams.setMargins(0, dp(12), 0, 0);
         addView(content, contentParams);
 
+        setAlpha(menuOpacity() / 100f);
         selectTab(0);
+    }
+
+    private static int menuOpacity() {
+        int value = LauncherPreferences.DEFAULT_PREF.getInt("astraMenuOpacity", 100);
+        return Math.max(30, Math.min(100, value));
     }
 
     /* Pages */
@@ -107,6 +115,18 @@ public class AstraGamePanel extends LinearLayout {
         page.addView(actionRow("Send keys", TEXT, mActions::onKeyboard));
         page.addView(actionRow("Quick settings", TEXT, mActions::onQuickSettings));
         page.addView(actionRow("Custom controls", TEXT, mActions::onCustomControls));
+
+        // A small readout of the memory the game uses, in the top right corner
+        page.addView(toggleRow("Memory display", LauncherPreferences.DEFAULT_PREF.getBoolean("astraMemoryDisplay", false), on -> {
+            LauncherPreferences.DEFAULT_PREF.edit().putBoolean("astraMemoryDisplay", on).apply();
+            mActions.onMemoryDisplayChanged(on);
+        }));
+
+        // How see-through this menu is
+        page.addView(sliderRow("Menu opacity", 30, 100, menuOpacity(), "%", v -> {
+            LauncherPreferences.DEFAULT_PREF.edit().putInt("astraMenuOpacity", v).apply();
+            setAlpha(v / 100f);
+        }));
         return page;
     }
 
