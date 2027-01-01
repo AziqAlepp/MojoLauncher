@@ -327,6 +327,12 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                 public void onMemoryDisplayChanged(boolean enabled) {
                     setMemoryDisplay(enabled);
                 }
+
+                @Override
+                public void onReloadControls() {
+                    loadControls();
+                    drawerLayout.closeDrawers();
+                }
             });
             FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);

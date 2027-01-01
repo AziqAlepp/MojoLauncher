@@ -39,6 +39,8 @@ public class AstraGamePanel extends LinearLayout {
         void onMouseScaleChanged(float scale);
 
         void onMemoryDisplayChanged(boolean enabled);
+
+        void onReloadControls();
     }
 
     private static final int BG = 0xF216181C;
@@ -52,7 +54,7 @@ public class AstraGamePanel extends LinearLayout {
     private static final int DANGER = 0xFFFF6B6B;
 
     private final Actions mActions;
-    private static final String[] TAB_NAMES = {"Menu", "Mouse", "Gesture", "Gyro", "Gamepad"};
+    private static final String[] TAB_NAMES = {"Menu", "Mouse", "Controls", "Gesture", "Gyro", "Gamepad"};
 
     private final TextView[] mTabs = new TextView[TAB_NAMES.length];
     private final View[] mPages = new View[TAB_NAMES.length];
@@ -89,9 +91,10 @@ public class AstraGamePanel extends LinearLayout {
         FrameLayout content = new FrameLayout(context);
         mPages[0] = scroll(buildMenuPage());
         mPages[1] = scroll(buildMousePage());
-        mPages[2] = scroll(buildGesturePage());
-        mPages[3] = scroll(buildGyroPage());
-        mPages[4] = scroll(buildGamepadPage());
+        mPages[2] = scroll(buildControlsPage());
+        mPages[3] = scroll(buildGesturePage());
+        mPages[4] = scroll(buildGyroPage());
+        mPages[5] = scroll(buildGamepadPage());
         for (View page : mPages) content.addView(page);
         LayoutParams contentParams = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         contentParams.setMargins(0, dp(12), 0, 0);
@@ -155,6 +158,28 @@ public class AstraGamePanel extends LinearLayout {
             LauncherPreferences.PREF_NO_TOUCH_CLICK = on;
             LauncherPreferences.DEFAULT_PREF.edit().putBoolean("disableTouchClick", on).apply();
         }));
+        return page;
+    }
+
+    private LinearLayout buildControlsPage() {
+        LinearLayout page = column();
+        Context context = getContext();
+
+        page.addView(sliderRow("Button size",
+                context.getResources().getInteger(R.integer.button_scale_seekbar_min),
+                context.getResources().getInteger(R.integer.button_scale_seekbar_max),
+                Math.round(LauncherPreferences.PREF_BUTTONSIZE), "%", v -> {
+                    LauncherPreferences.PREF_BUTTONSIZE = v;
+                    LauncherPreferences.DEFAULT_PREF.edit().putInt("buttonscale", v).apply();
+                }));
+
+        page.addView(sliderRow("Button opacity", 0, 100, LauncherPreferences.PREF_BUTTON_TRANSPARENCY, "%", v -> {
+            LauncherPreferences.PREF_BUTTON_TRANSPARENCY = (short) v;
+            LauncherPreferences.DEFAULT_PREF.edit().putInt("buttonTransparency", v).apply();
+        }));
+
+        page.addView(actionRow("Apply to the screen now", ACCENT, mActions::onReloadControls));
+        page.addView(note("Size and opacity change the buttons after this row is tapped, or at the next launch."));
         return page;
     }
 

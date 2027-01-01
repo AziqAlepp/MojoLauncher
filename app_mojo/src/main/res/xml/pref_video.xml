@@ -5,6 +5,13 @@
     <git.artdeell.mojo.prefs.BackButtonPreference />
 
     <PreferenceCategory android:title="@string/preference_category_video" >
+        <!-- ASTRA: one tap for the settings that make the game run smoother -->
+        <androidx.preference.Preference
+            android:key="astraFastPreset"
+            android:title="Fast preset"
+            android:summary="One tap: ANGLE off, VSync off, sustained performance off, big core on"
+            android:icon="@drawable/ic_px_image_renderer" />
+
         <androidx.preference.ListPreference
             android:title="@string/mcl_setting_category_renderer"
             android:key="renderer"

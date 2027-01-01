@@ -1,10 +1,12 @@
 package git.artdeell.mojo.prefs.screens;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.preference.ListPreference;
@@ -40,6 +42,13 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
     @Override
     public void onCreatePreferences(Bundle b, String str) {
         addPreferencesFromResource(R.xml.pref_video);
+
+        // ASTRA: one tap to the settings that make the game run smoother
+        Preference fastPreset = requirePreference("astraFastPreset");
+        fastPreset.setOnPreferenceClickListener(preference -> {
+            applyFastPreset();
+            return true;
+        });
         int resolution = (int) (LauncherPreferences.PREF_SCALE_FACTOR * 100);
 
         CustomSeekBarPreference resolutionSeekbar = requirePreference("resolutionRatio",
@@ -138,5 +147,23 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
         else
             preference.setSummary(driver.getName());
         preference.setVisible(true);
+    }
+
+    /** ASTRA: ANGLE, VSync and sustained performance off, big core on. These are the settings that slowed the game down. */
+    private void applyFastPreset() {
+        String[] video = {"use_angle", "force_vsync", "sustainedPerformance"};
+        for (String key : video) {
+            SwitchPreferenceCompat toggle = findPreference(key);
+            if (toggle != null) toggle.setChecked(false);
+        }
+        LauncherPreferences.PREF_USE_ANGLE = false;
+        LauncherPreferences.PREF_FORCE_VSYNC = false;
+        LauncherPreferences.PREF_SUSTAINED_PERFORMANCE = false;
+        // The big core switch is on the Experimental page, so it is written directly
+        LauncherPreferences.DEFAULT_PREF.edit().putBoolean("bigCoreAffinity", true).apply();
+        LauncherPreferences.PREF_BIG_CORE_AFFINITY = true;
+
+        Context context = getContext();
+        if (context != null) Toast.makeText(context, "Fast preset applied.", Toast.LENGTH_SHORT).show();
     }
 }

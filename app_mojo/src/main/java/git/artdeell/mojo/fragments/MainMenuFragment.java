@@ -122,6 +122,12 @@ public class MainMenuFragment extends Fragment {
         if (astraOpenDir != null) astraOpenDir.setOnClickListener(v -> openGameDirectory(v.getContext()));
         View astraRunJar = view.findViewById(R.id.astra_run_jar);
         if (astraRunJar != null) astraRunJar.setOnClickListener(v -> runInstallerWithConfirmation());
+        View astraWiki = view.findViewById(R.id.astra_wiki);
+        if (astraWiki != null) astraWiki.setOnClickListener(v -> Tools.openURL(requireActivity(), Tools.URL_HOME));
+        View astraDiscord = view.findViewById(R.id.astra_discord);
+        if (astraDiscord != null) {
+            astraDiscord.setOnClickListener(v -> Tools.openURL(requireActivity(), getString(R.string.social_media_invite)));
+        }
         View astraControls = view.findViewById(R.id.astra_open_controls);
         if (astraControls != null) {
             astraControls.setOnClickListener(v -> startActivity(new Intent(requireContext(), CustomControlsActivity.class)));
