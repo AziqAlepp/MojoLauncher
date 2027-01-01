@@ -108,7 +108,8 @@ public class LauncherPreferenceControlFragment extends LauncherPreferenceFragmen
         if (name == null || name.isEmpty()) return CursorStore.DEFAULT;
         // A name whose file is gone (or an old preset name) means the default arrow
         Context context = getContext();
-        if (context != null && !CursorStore.DEFAULT.equals(name) && !CursorStore.file(context, name).isFile()) {
+        if (context != null && !CursorStore.DEFAULT.equals(name) && !CursorStore.INVISIBLE.equals(name)
+                && !CursorStore.file(context, name).isFile()) {
             return CursorStore.DEFAULT;
         }
         return name;
@@ -116,7 +117,10 @@ public class LauncherPreferenceControlFragment extends LauncherPreferenceFragmen
 
     private void updateCursorSummary(Preference preference) {
         String name = currentCursor();
-        preference.setSummary(CursorStore.DEFAULT.equals(name) ? "Default arrow" : name);
+        String summary = name;
+        if (CursorStore.DEFAULT.equals(name)) summary = "Default arrow";
+        else if (CursorStore.INVISIBLE.equals(name)) summary = "Invisible (works as usual)";
+        preference.setSummary(summary);
     }
 
     private void selectCursor(String name) {
@@ -144,13 +148,14 @@ public class LauncherPreferenceControlFragment extends LauncherPreferenceFragmen
 
         final List<String> names = new ArrayList<>();
         names.add(CursorStore.DEFAULT);
+        names.add(CursorStore.INVISIBLE);
         names.addAll(CursorStore.list(context));
 
         final String[] labels = new String[names.size()];
         int checked = 0;
         String current = currentCursor();
         for (int i = 0; i < names.size(); i++) {
-            labels[i] = i == 0 ? "Default arrow" : names.get(i);
+            labels[i] = i == 0 ? "Default arrow" : (i == 1 ? "Invisible" : names.get(i));
             if (names.get(i).equals(current)) checked = i;
         }
         final int[] selected = {checked};
@@ -162,8 +167,8 @@ public class LauncherPreferenceControlFragment extends LauncherPreferenceFragmen
                 .setNeutralButton("Import image", (dialog, which) -> mCursorPicker.launch(new String[]{"image/*"}))
                 .setNegativeButton("Delete", (dialog, which) -> {
                     int index = selected[0];
-                    if (index <= 0) {
-                        Toast.makeText(context, "The default arrow cannot be deleted.", Toast.LENGTH_SHORT).show();
+                    if (index <= 1) {
+                        Toast.makeText(context, "The default arrow and the invisible cursor cannot be deleted.", Toast.LENGTH_SHORT).show();
                         return;
                     }
                     String name = names.get(index);

@@ -20,11 +20,13 @@ import java.util.Locale;
 /**
  * ASTRA: the cursors the user imported. A cursor is a PNG image kept in the "cursors" folder of the launcher,
  * the same way control maps are imported files that can be picked from a list. There are no built-in presets
- * besides the default arrow, which is selected with the name "default".
+ * besides the default arrow (the name "default") and the invisible cursor (the name "invisible").
  * The top left corner of the image is the point that clicks.
  */
 public final class CursorStore {
     public static final String DEFAULT = "default";
+    /** The cursor is not drawn at all, but everything else about it works as usual */
+    public static final String INVISIBLE = "invisible";
     /** Imported images are shrunk to fit in this size, so a huge picture does not waste memory */
     private static final int MAX_IMPORT_SIZE = 256;
 

@@ -52,6 +52,8 @@ public class GameCursorView extends View implements PlatformCursorImplementor {
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         if (noDraw) return;
+        // ASTRA: the invisible cursor draws nothing. Moving, clicking and dragging work exactly as before.
+        if (CursorStore.INVISIBLE.equals(LauncherPreferences.PREF_CURSOR_STYLE)) return;
         // Scale coordinates back to the full unresized screen size
         int dx = (int) (Platform.cursorX * ((GameView)getParent()).cursorRatioX);
         int dy = (int) (Platform.cursorY * ((GameView)getParent()).cursorRatioY);
